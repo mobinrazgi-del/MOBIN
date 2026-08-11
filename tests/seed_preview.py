@@ -1,15 +1,15 @@
-"""Seed the local database with FIXTURE data for UI verification only.
+"""پر کردن پایگاه داده محلی با داده‌های نمونه، فقط برای بررسی رابط کاربری.
 
-This exists so the interface can be exercised on machines where YouTube is not
-reachable (CI, sandboxes, offline demos). It runs the real analysis pipeline but
-feeds it the test fixtures instead of live yt-dlp output.
+این فایل وجود دارد تا رابط کاربری روی رایانه‌هایی که به یوتیوب دسترسی ندارند
+(CI، سندباکس، نمایش آفلاین) قابل آزمایش باشد. زنجیره واقعی تحلیل را اجرا می‌کند
+اما به‌جای خروجی زنده yt-dlp، داده‌های نمونه آزمون را به آن می‌دهد.
 
-The application itself NEVER calls this. Competitors created here are prefixed
-with "SAMPLE" so they cannot be mistaken for collected YouTube data, and can be
-removed with the Delete button in the UI.
+خود برنامه هرگز این را صدا نمی‌زند. نام رقبای ساخته‌شده اینجا با «SAMPLE» شروع
+می‌شود تا با داده واقعی یوتیوب اشتباه گرفته نشوند و با دکمه حذف در رابط کاربری
+قابل پاک کردن هستند.
 
-    python -m tests.seed_preview          # add sample competitors
-    python -m tests.seed_preview --clear  # remove them again
+    python -m tests.seed_preview          # افزودن رقبای نمونه
+    python -m tests.seed_preview --clear  # حذف دوباره آن‌ها
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ PREFIX = "SAMPLE"
 
 
 def _variant(name: str, handle: str, channel_id: str, scale: float, subs: int):
-    """Build a second/third fixture channel by scaling the base one."""
+    """ساخت کانال نمونه دوم/سوم با مقیاس‌دهی به کانال پایه."""
     listing = copy.deepcopy(fx.CHANNEL_LISTING)
     listing.update({"id": channel_id, "channel": name, "channel_id": channel_id,
                     "title": f"{name} - Videos", "uploader": name,
@@ -84,11 +84,11 @@ def seed() -> None:
         with mock.patch.object(extractor, "_extract", side_effect=fake):
             result = analyze_channel_sync(f"https://www.youtube.com/{handle}", settings)
         repo.rename_competitor(result["competitor_id"], name)
-        print(f"  seeded {name} ({result['video_count']} videos)")
+        print(f"  {name} افزوده شد ({result['video_count']} ویدیو)")
 
     with mock.patch.object(extractor, "_extract", side_effect=fx.fake_extract):
         analyze_video_sync("https://www.youtube.com/watch?v=dQw4w9WgXcQ", settings)
-    print("  seeded 1 standalone video analysis")
+    print("  ۱ تحلیل ویدیوی مستقل افزوده شد")
 
 
 def clear() -> None:
@@ -98,7 +98,7 @@ def clear() -> None:
         if (competitor.get("display_name") or "").startswith(PREFIX):
             repo.delete_competitor(competitor["id"])
             removed += 1
-    print(f"  removed {removed} sample competitors")
+    print(f"  {removed} رقیب نمونه حذف شد")
 
 
 if __name__ == "__main__":

@@ -1,28 +1,33 @@
-/* Reusable UI building blocks: stat cards, tables, modals, toasts, errors. */
+/* اجزای قابل استفاده مجدد رابط: کارت آمار، جدول، پنجره، اعلان و خطا. */
 (function (global) {
   'use strict';
 
   const esc = (t) => Fmt.esc(t);
 
   /* ------------------------------------------------------------------ */
-  /* Quality pills                                                       */
+  /* برچسب کیفیت داده                                                    */
   /* ------------------------------------------------------------------ */
   const QUALITY_TITLE = {
-    collected: 'Collected directly from YouTube via yt-dlp',
-    calculated: 'Calculated by this app from collected data',
-    estimated: 'Estimated projection based on your settings - not YouTube data',
-    unavailable: 'Not available from YouTube for this item'
+    collected: 'مستقیماً از یوتیوب و با yt-dlp دریافت شده',
+    calculated: 'توسط این برنامه از داده‌های دریافتی محاسبه شده',
+    estimated: 'برآورد بر پایه تنظیمات شما — داده یوتیوب نیست',
+    unavailable: 'یوتیوب این مقدار را برای این مورد ارائه نمی‌دهد'
+  };
+
+  const QUALITY_LABEL = {
+    collected: 'دریافتی',
+    calculated: 'محاسبه‌شده',
+    estimated: 'تخمینی',
+    unavailable: 'نامشخص'
   };
 
   function qualityPill(quality) {
     if (!quality) return '';
-    const label = quality === 'unavailable' ? 'n/a' : quality;
+    const label = QUALITY_LABEL[quality] || quality;
     return `<span class="q-pill q-${quality}" title="${esc(QUALITY_TITLE[quality] || '')}">${esc(label)}</span>`;
   }
 
-  /**
-   * Stat card from a Metric dict {label, value, quality, unit, note}.
-   */
+  /** کارت آمار از روی دیکشنری Metric با کلیدهای {label, value, quality, unit, note}. */
   function statCard(metricObj, opts) {
     const o = opts || {};
     if (!metricObj) return '';
@@ -42,7 +47,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Errors                                                              */
+  /* خطاها                                                                */
   /* ------------------------------------------------------------------ */
   function errorPanel(err, opts) {
     const o = opts || {};
@@ -50,10 +55,10 @@
     return `<div class="alert alert-error">
       <div class="alert-icon">⚠</div>
       <div style="flex:1">
-        <div class="alert-title">${esc(e.message || 'Something went wrong.')}</div>
+        <div class="alert-title">${esc(e.message || 'مشکلی پیش آمد.')}</div>
         ${e.hint ? `<div class="alert-body">${esc(e.hint)}</div>` : ''}
         ${e.technical ? `<details class="tech">
-          <summary>Technical details</summary>
+          <summary>جزئیات فنی</summary>
           <pre>${esc(e.technical)}</pre>
         </details>` : ''}
         ${o.retryLabel ? `<div style="margin-top:12px">
@@ -74,11 +79,11 @@
 
   function loading(label) {
     return `<div class="empty"><div class="spinner" style="margin-bottom:14px"></div>
-      <p>${esc(label || 'Loading…')}</p></div>`;
+      <p>${esc(label || 'در حال بارگذاری…')}</p></div>`;
   }
 
   /* ------------------------------------------------------------------ */
-  /* Avatars                                                             */
+  /* تصویر پروفایل و بندانگشتی                                            */
   /* ------------------------------------------------------------------ */
   function avatar(url, name, cls) {
     const initials = (name || '?').replace(/^@/, '').slice(0, 2).toUpperCase();
@@ -98,17 +103,17 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Sortable / paginated video table                                    */
+  /* جدول ویدیوها با مرتب‌سازی و صفحه‌بندی                                 */
   /* ------------------------------------------------------------------ */
   const VIDEO_COLUMNS = [
     { key: 'thumbnail', label: '', sortable: false, width: '116px' },
-    { key: 'title', label: 'Title', sortable: true, type: 'text' },
-    { key: 'upload_date', label: 'Date', sortable: true, type: 'date', num: true },
-    { key: 'view_count', label: 'Views', sortable: true, num: true },
-    { key: 'like_count', label: 'Likes', sortable: true, num: true },
-    { key: 'comment_count', label: 'Comments', sortable: true, num: true },
-    { key: 'duration', label: 'Duration', sortable: true, num: true },
-    { key: 'views_per_day', label: 'Views/day', sortable: true, num: true }
+    { key: 'title', label: 'عنوان', sortable: true, type: 'text' },
+    { key: 'upload_date', label: 'تاریخ', sortable: true, type: 'date', num: true },
+    { key: 'view_count', label: 'بازدید', sortable: true, num: true },
+    { key: 'like_count', label: 'پسند', sortable: true, num: true },
+    { key: 'comment_count', label: 'دیدگاه', sortable: true, num: true },
+    { key: 'duration', label: 'مدت', sortable: true, num: true },
+    { key: 'views_per_day', label: 'بازدید روزانه', sortable: true, num: true }
   ];
 
   function sortVideos(videos, key, dir) {
@@ -121,7 +126,7 @@
       }
       const aMissing = Fmt.isMissing(av), bMissing = Fmt.isMissing(bv);
       if (aMissing && bMissing) return 0;
-      if (aMissing) return 1;          // missing always sinks to the bottom
+      if (aMissing) return 1;          // مقادیر نامشخص همیشه به انتها می‌روند
       if (bMissing) return -1;
       return factor * (bv - av) * -1 * -1;
     });
@@ -142,7 +147,7 @@
 
     if (!videos.length) {
       return `<div class="table-wrap"><table><thead><tr>${head}</tr></thead></table></div>
-        ${emptyState('▤', 'No videos match', 'Try clearing the search or filter.')}`;
+        ${emptyState('▤', 'ویدیویی مطابقت ندارد', 'جست‌وجو یا فیلتر را پاک کنید.')}`;
     }
 
     const rows = videos.map((v) => {
@@ -150,11 +155,11 @@
       return `<tr data-video="${esc(v.video_id)}">
         <td>${thumbnail(v.thumbnail_url, v.video_id, 'thumb-sm')}</td>
         <td class="title-cell">
-          <span class="title-link" data-video-open="${esc(v.video_id)}">${esc(v.title || 'Untitled')}</span>
+          <span class="title-link" data-video-open="${esc(v.video_id)}">${esc(v.title || 'بدون عنوان')}</span>
           <div class="title-meta">
-            ${v.is_short ? '<span class="badge badge-warn" style="padding:1px 7px;font-size:10px">Short</span>' : ''}
-            ${v.live_status === 'was_live' ? '<span class="badge" style="padding:1px 7px;font-size:10px">Was live</span>' : ''}
-            ${v.detail_level === 'flat' ? '<span class="dim" title="Full metadata could not be fetched for this video">partial data</span>' : ''}
+            ${v.is_short ? '<span class="badge badge-warn" style="padding:1px 7px;font-size:10px">شورتز</span>' : ''}
+            ${v.live_status === 'was_live' ? '<span class="badge" style="padding:1px 7px;font-size:10px">پخش زنده بوده</span>' : ''}
+            ${v.detail_level === 'flat' ? '<span class="dim" title="اطلاعات کامل این ویدیو دریافت نشد">داده ناقص</span>' : ''}
             ${patterns.map((p) => `<span class="dim">${esc(p)}</span>`).join('')}
           </div>
         </td>
@@ -178,17 +183,17 @@
     const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
     const to = Math.min(page * pageSize, total);
     return `<div class="pagination">
-      <span>Showing ${from}–${to} of ${total}</span>
+      <span>نمایش ${Fmt.faDigits(from)}–${Fmt.faDigits(to)} از ${Fmt.faDigits(total)}</span>
       <div class="page-btns">
-        <button class="btn btn-sm" data-page="prev" ${page <= 1 ? 'disabled' : ''}>Previous</button>
-        <span style="padding:6px 10px">Page ${page} / ${pages}</span>
-        <button class="btn btn-sm" data-page="next" ${page >= pages ? 'disabled' : ''}>Next</button>
+        <button class="btn btn-sm" data-page="prev" ${page <= 1 ? 'disabled' : ''}>قبلی</button>
+        <span style="padding:6px 10px">صفحه ${Fmt.faDigits(page)} از ${Fmt.faDigits(pages)}</span>
+        <button class="btn btn-sm" data-page="next" ${page >= pages ? 'disabled' : ''}>بعدی</button>
       </div>
     </div>`;
   }
 
   /* ------------------------------------------------------------------ */
-  /* Modal + toast                                                       */
+  /* پنجره گفت‌وگو و اعلان                                                */
   /* ------------------------------------------------------------------ */
   const backdrop = () => document.getElementById('modalBackdrop');
 
@@ -218,8 +223,8 @@
       title,
       body: `<p>${esc(message)}</p>`,
       buttons: [
-        { label: 'Cancel', class: 'btn-ghost' },
-        { label: confirmLabel || 'Confirm', class: 'btn-danger', onClick: onConfirm }
+        { label: 'انصراف', class: 'btn-ghost' },
+        { label: confirmLabel || 'تأیید', class: 'btn-danger', onClick: onConfirm }
       ]
     });
   }
@@ -235,7 +240,7 @@
     setTimeout(() => {
       el.style.transition = 'opacity .25s, transform .25s';
       el.style.opacity = '0';
-      el.style.transform = 'translateX(18px)';
+      el.style.transform = 'translateX(-18px)';
       setTimeout(() => el.remove(), 260);
     }, timeout || 3800);
   }

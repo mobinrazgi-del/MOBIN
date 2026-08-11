@@ -1,31 +1,39 @@
-/* Formatting helpers. Missing values always render as "N/A" - never as 0. */
+/* توابع قالب‌بندی. مقادیر موجود نبودن همیشه «نامشخص» نمایش داده می‌شوند - هرگز صفر. */
 (function (global) {
   'use strict';
 
-  const NA = 'N/A';
+  const NA = 'نامشخص';
+  const LOCALE = 'fa-IR';
 
   function isMissing(v) {
     return v === null || v === undefined || v === '' || Number.isNaN(v);
   }
 
+  /** تبدیل ارقام لاتین به ارقام فارسی. */
+  function faDigits(text) {
+    return String(text).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+  }
+
   function num(v, decimals) {
     if (isMissing(v) || typeof v !== 'number') return NA;
-    return v.toLocaleString(undefined, {
+    return v.toLocaleString(LOCALE, {
       minimumFractionDigits: decimals || 0,
       maximumFractionDigits: decimals === undefined ? 0 : decimals
     });
   }
 
-  /** Compact form: 1.2M, 340K, 8.5K */
+  /** شکل فشرده: ۱٫۲ میلیون · ۳۴۰ هزار · ۸٫۵ هزار */
   function compact(v) {
     if (isMissing(v) || typeof v !== 'number') return NA;
     const abs = Math.abs(v);
-    if (abs >= 1e9) return (v / 1e9).toFixed(abs >= 1e10 ? 0 : 1).replace(/\.0$/, '') + 'B';
-    if (abs >= 1e6) return (v / 1e6).toFixed(abs >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M';
-    if (abs >= 1e3) return (v / 1e3).toFixed(abs >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'K';
-    if (abs >= 100) return Math.round(v).toString();
-    if (Number.isInteger(v)) return v.toString();
-    return v.toFixed(abs < 1 ? 2 : 1);
+    const shorten = (value, digits, suffix) =>
+      faDigits((value).toFixed(digits).replace(/\.0$/, '').replace('.', '٫')) + ' ' + suffix;
+    if (abs >= 1e9) return shorten(v / 1e9, abs >= 1e10 ? 0 : 1, 'میلیارد');
+    if (abs >= 1e6) return shorten(v / 1e6, abs >= 1e7 ? 0 : 1, 'میلیون');
+    if (abs >= 1e3) return shorten(v / 1e3, abs >= 1e4 ? 0 : 1, 'هزار');
+    if (abs >= 100) return num(Math.round(v));
+    if (Number.isInteger(v)) return num(v);
+    return num(v, abs < 1 ? 2 : 1);
   }
 
   function duration(seconds) {
@@ -34,55 +42,70 @@
     const h = Math.floor(s / 3600);
     const m = Math.floor((s % 3600) / 60);
     const sec = s % 60;
-    return h > 0
+    const text = h > 0
       ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
       : `${m}:${String(sec).padStart(2, '0')}`;
+    return faDigits(text);
   }
 
+  function toDate(iso) {
+    if (isMissing(iso)) return null;
+    const d = new Date(String(iso).length === 10 ? iso + 'T00:00:00Z' : iso);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  /** تاریخ شمسی (هجری خورشیدی). */
   function date(iso) {
-    if (isMissing(iso)) return NA;
-    const d = new Date(iso.length === 10 ? iso + 'T00:00:00Z' : iso);
-    if (isNaN(d.getTime())) return NA;
-    return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    const d = toDate(iso);
+    if (!d) return NA;
+    try {
+      return d.toLocaleDateString(LOCALE, { year: 'numeric', month: 'long', day: 'numeric' });
+    } catch (e) {
+      return d.toISOString().slice(0, 10);
+    }
   }
 
   function relative(iso) {
-    if (isMissing(iso)) return NA;
-    const d = new Date(iso.length === 10 ? iso + 'T00:00:00Z' : iso);
-    if (isNaN(d.getTime())) return NA;
+    const d = toDate(iso);
+    if (!d) return NA;
     const days = Math.floor((Date.now() - d.getTime()) / 86400000);
-    if (days < 0) return 'scheduled';
-    if (days === 0) return 'today';
-    if (days === 1) return 'yesterday';
-    if (days < 30) return `${days}d ago`;
-    if (days < 365) return `${Math.floor(days / 30)}mo ago`;
-    const years = (days / 365).toFixed(1).replace(/\.0$/, '');
-    return `${years}y ago`;
+    if (days < 0) return 'زمان‌بندی‌شده';
+    if (days === 0) return 'امروز';
+    if (days === 1) return 'دیروز';
+    if (days < 30) return `${faDigits(days)} روز پیش`;
+    if (days < 365) return `${faDigits(Math.floor(days / 30))} ماه پیش`;
+    const years = (days / 365).toFixed(1).replace(/\.0$/, '').replace('.', '٫');
+    return `${faDigits(years)} سال پیش`;
   }
 
   function percent(v, decimals) {
     if (isMissing(v) || typeof v !== 'number') return NA;
-    return v.toFixed(decimals === undefined ? 2 : decimals) + '%';
+    return faDigits(v.toFixed(decimals === undefined ? 2 : decimals).replace('.', '٫')) + '٪';
   }
+
+  const CURRENCY_LABEL = {
+    USD: 'دلار', EUR: 'یورو', GBP: 'پوند', JPY: 'ین', INR: 'روپیه',
+    IRR: 'ریال', IRT: 'تومان', AED: 'درهم', TRY: 'لیر'
+  };
 
   function money(v, currency) {
     if (isMissing(v) || typeof v !== 'number') return NA;
-    const symbol = { USD: '$', EUR: '€', GBP: '£', JPY: '¥', INR: '₹' }[currency];
-    const formatted = v.toLocaleString(undefined, {
+    const formatted = v.toLocaleString(LOCALE, {
       minimumFractionDigits: Math.abs(v) < 100 ? 2 : 0,
       maximumFractionDigits: Math.abs(v) < 100 ? 2 : 0
     });
-    return symbol ? `${symbol}${formatted}` : `${formatted} ${currency || ''}`.trim();
+    const label = CURRENCY_LABEL[currency] || currency || '';
+    return label ? `${formatted} ${label}` : formatted;
   }
 
   function bytes(v) {
     if (isMissing(v)) return NA;
-    if (v < 1024) return v + ' B';
-    if (v < 1048576) return (v / 1024).toFixed(1) + ' KB';
-    return (v / 1048576).toFixed(1) + ' MB';
+    if (v < 1024) return `${num(v)} بایت`;
+    if (v < 1048576) return `${num(v / 1024, 1)} کیلوبایت`;
+    return `${num(v / 1048576, 1)} مگابایت`;
   }
 
-  /** HTML-escape untrusted text (video titles, descriptions, error strings). */
+  /** فرار دادن متن غیرقابل‌اعتماد (عنوان ویدیو، توضیحات، متن خطا). */
   function esc(text) {
     if (isMissing(text)) return '';
     return String(text)
@@ -96,26 +119,30 @@
     return s.length > max ? s.slice(0, max - 1) + '…' : s;
   }
 
-  /** Format a value according to a metric key's semantics. */
+  function bool(v) {
+    return v ? 'بله' : 'خیر';
+  }
+
+  /** قالب‌بندی یک مقدار بر پایه معنای کلید شاخص. */
   function metric(key, value, currency) {
     if (isMissing(value)) return NA;
     if (typeof value === 'string') return value;
-    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    if (typeof value === 'boolean') return bool(value);
     if (/duration/.test(key)) return duration(value);
     if (/rate|ratio|share|pct|percent/.test(key) && !/views_per_sub/.test(key)) {
       return percent(value, value < 1 ? 3 : 2);
     }
     if (/revenue|rpm/.test(key)) return money(value, currency || 'USD');
-    if (/views_per_subscriber/.test(key)) return value.toFixed(3);
+    if (/views_per_subscriber/.test(key)) return faDigits(value.toFixed(3).replace('.', '٫'));
     if (/per_month|per_week|frequency|days/.test(key)) {
-      return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+      return value.toLocaleString(LOCALE, { maximumFractionDigits: 2 });
     }
     if (/views|likes|comments|subscriber|count/.test(key)) return compact(value);
     return compact(value);
   }
 
   global.Fmt = {
-    NA, isMissing, num, compact, duration, date, relative,
-    percent, money, bytes, esc, truncate, metric
+    NA, LOCALE, isMissing, faDigits, num, compact, duration, date, relative,
+    percent, money, bytes, esc, truncate, bool, metric
   };
 })(window);

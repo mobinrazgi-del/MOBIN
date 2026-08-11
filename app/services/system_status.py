@@ -1,7 +1,7 @@
-"""Local tool detection for the System Status page.
+"""شناسایی ابزارهای محلی برای صفحه وضعیت سیستم.
 
-Read-only: this module reports what exists and never installs or upgrades
-anything.
+فقط خواندنی: این ماژول گزارش می‌دهد چه چیزی نصب است و هرگز خودش چیزی نصب یا
+به‌روزرسانی نمی‌کند.
 """
 from __future__ import annotations
 
@@ -38,8 +38,8 @@ def _python_status() -> dict[str, Any]:
         "status": "ready" if ok else "warning",
         "version": version,
         "path": sys.executable,
-        "detail": "Running this application" if ok
-                  else "Python 3.10+ recommended for this application",
+        "detail": "در حال اجرای این برنامه" if ok
+                  else "برای این برنامه پایتون ۳٫۱۰ یا بالاتر توصیه می‌شود",
         "required": True,
     }
 
@@ -50,7 +50,7 @@ def _ytdlp_status() -> dict[str, Any]:
     try:
         import yt_dlp  # noqa: WPS433 - runtime probe
         version = getattr(yt_dlp.version, "__version__", None)
-        source = "Python package (yt_dlp)"
+        source = "بسته پایتون (yt_dlp)"
     except Exception:
         pass
     binary = shutil.which("yt-dlp") or shutil.which("yt-dlp.exe")
@@ -58,14 +58,14 @@ def _ytdlp_status() -> dict[str, Any]:
         out = _run([binary, "--version"])
         if out:
             version = out.splitlines()[0].strip()
-            source = f"Executable ({binary})"
+            source = f"فایل اجرایی ({binary})"
     if version is None:
         return {
             "name": "yt-dlp",
             "status": "missing",
             "version": None,
             "path": binary,
-            "detail": "Required for all YouTube extraction. Install with: pip install -U yt-dlp",
+            "detail": "برای دریافت هرگونه داده از یوتیوب لازم است. نصب با: pip install -U yt-dlp",
             "required": True,
         }
     stale = False
@@ -82,9 +82,9 @@ def _ytdlp_status() -> dict[str, Any]:
         "status": "warning" if stale else "ready",
         "version": version,
         "path": binary or source,
-        "detail": ("This yt-dlp build is more than 4 months old. YouTube changes often - "
-                   "update with: pip install -U yt-dlp" if stale
-                   else f"Extraction engine ready - {source}"),
+        "detail": ("این نسخه yt-dlp بیش از ۴ ماه قدیمی است. یوتیوب زیاد تغییر می‌کند — "
+                   "به‌روزرسانی با: pip install -U yt-dlp" if stale
+                   else f"موتور دریافت داده آماده است — {source}"),
         "required": True,
     }
 
@@ -97,8 +97,8 @@ def _node_status() -> dict[str, Any]:
             "status": "warning",
             "version": None,
             "path": None,
-            "detail": "Optional. yt-dlp can use Node as a JavaScript runtime, which "
-                      "helps when YouTube ships new player challenges.",
+            "detail": "اختیاری. yt-dlp می‌تواند از Node به عنوان مفسر جاوااسکریپت استفاده کند؛ "
+                      "این کار وقتی یوتیوب پخش‌کننده‌اش را تغییر می‌دهد کمک می‌کند.",
             "required": False,
         }
     version = (_run([binary, "--version"]) or "").strip()
@@ -107,7 +107,7 @@ def _node_status() -> dict[str, Any]:
         "status": "ready",
         "version": version,
         "path": binary,
-        "detail": "Available as a JavaScript runtime for yt-dlp",
+        "detail": "به عنوان مفسر جاوااسکریپت برای yt-dlp در دسترس است",
         "required": False,
     }
 
@@ -120,8 +120,7 @@ def _ffmpeg_status() -> dict[str, Any]:
             "status": "warning",
             "version": None,
             "path": None,
-            "detail": "Optional. This app only reads metadata, so FFmpeg is not needed "
-                      "for analysis.",
+            "detail": "اختیاری. این برنامه فقط فراداده می‌خواند، پس FFmpeg برای تحلیل لازم نیست.",
             "required": False,
         }
     raw = _run([binary, "-version"]) or ""
@@ -129,9 +128,9 @@ def _ffmpeg_status() -> dict[str, Any]:
     return {
         "name": "FFmpeg",
         "status": "ready",
-        "version": match.group(1) if match else "installed",
+        "version": match.group(1) if match else "نصب‌شده",
         "path": binary,
-        "detail": "Present (not required for metadata-only analysis)",
+        "detail": "نصب است (برای تحلیل فرادادهٔ تنها لازم نیست)",
         "required": False,
     }
 

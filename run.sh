@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Launcher for macOS / Linux. Windows users double-click run.bat instead.
+# اجراکننده برای مک و لینوکس. کاربران ویندوز به‌جای این، روی run.bat دوبار کلیک کنند.
 set -e
 cd "$(dirname "$0")"
 
 if [ ! -x ".venv/bin/python" ]; then
-  echo "First run - creating a local Python environment..."
+  echo "اولین اجرا - در حال ساخت محیط پایتون محلی..."
   python3 -m venv .venv
 fi
 
 if ! .venv/bin/python -c "import fastapi, uvicorn, jinja2, yt_dlp" 2>/dev/null; then
-  echo "Installing required packages (one time)..."
+  echo "در حال نصب بسته‌های موردنیاز (فقط یک بار)..."
   .venv/bin/python -m pip install --upgrade pip --quiet
   .venv/bin/python -m pip install -r requirements.txt --quiet
 fi
 
-echo "Starting YouTube Competitor Analyzer on http://localhost:8420"
+echo "در حال اجرای تحلیلگر رقبای یوتیوب روی http://localhost:8420"
 exec .venv/bin/python -m app.main "$@"

@@ -1,4 +1,4 @@
-/* Router, global event delegation and shared actions. */
+/* مسیریاب، مدیریت رویدادهای سراسری و کنش‌های مشترک. */
 (function (global) {
   'use strict';
 
@@ -6,15 +6,15 @@
   const state = { route: 'dashboard', params: {} };
 
   const ROUTE_TITLES = {
-    dashboard: ['YouTube Competitor Analyzer', 'Local research dashboard for YouTube channels and videos'],
-    add: ['Add Competitor', 'Paste a YouTube channel or video URL to collect real data with yt-dlp'],
-    competitors: ['Competitors', 'Every channel you have analyzed, saved locally'],
-    compare: ['Compare', 'Select competitors to compare side by side'],
-    leaderboard: ['Leaderboard', 'Rank your saved competitors by any metric'],
-    export: ['Export', 'Save your collected data as CSV or JSON'],
-    settings: ['Settings & System Status', 'Local tools, extraction options and revenue assumptions'],
-    competitor: ['Competitor', ''],
-    video: ['Video', '']
+    dashboard: ['تحلیلگر رقبای یوتیوب', 'داشبورد تحلیل محلی کانال‌ها و ویدیوهای یوتیوب'],
+    add: ['افزودن رقیب', 'نشانی کانال یا ویدیوی یوتیوب را وارد کنید تا داده واقعی با yt-dlp جمع‌آوری شود'],
+    competitors: ['رقبا', 'همه کانال‌هایی که تحلیل کرده‌اید، ذخیره‌شده روی همین رایانه'],
+    compare: ['مقایسه', 'رقبا را انتخاب کنید تا کنار هم مقایسه شوند'],
+    leaderboard: ['جدول رتبه‌بندی', 'رقبای ذخیره‌شده را بر پایه هر شاخصی رتبه‌بندی کنید'],
+    export: ['خروجی گرفتن', 'داده‌های جمع‌آوری‌شده را به صورت CSV یا JSON ذخیره کنید'],
+    settings: ['تنظیمات و وضعیت سیستم', 'ابزارهای محلی، گزینه‌های دریافت داده و فرض‌های درآمد'],
+    competitor: ['رقیب', ''],
+    video: ['ویدیو', '']
   };
 
   function setTitle(title, subtitle) {
@@ -46,8 +46,8 @@
     } catch (err) {
       console.error(err);
       content().innerHTML = UI.errorPanel({
-        message: 'This page could not be displayed.',
-        hint: 'Try reloading the browser tab.',
+        message: 'نمایش این صفحه ممکن نشد.',
+        hint: 'تب مرورگر را دوباره بارگذاری کنید.',
         technical: (err && err.stack) || String(err)
       });
     }
@@ -75,12 +75,12 @@
   }
 
   /* ---------------------------------------------------------------- */
-  /* Global click delegation                                           */
+  /* مدیریت سراسری کلیک‌ها                                              */
   /* ---------------------------------------------------------------- */
   document.addEventListener('click', async (event) => {
     const target = (sel) => event.target.closest(sel);
 
-    // Sidebar items and the status chip navigate via data-route.
+    // آیتم‌های نوار کناری و نشانگر وضعیت با data-route جابه‌جا می‌شوند.
     const routeBtn = target('.nav-item[data-route], .status-chip[data-route]');
     if (routeBtn) { go(routeBtn.dataset.route); return; }
 
@@ -126,14 +126,14 @@
     const exportOne = target('[data-export-one]');
     if (exportOne) {
       window.location.href = `/api/export/json?ids=${exportOne.dataset.exportOne}`;
-      UI.toast('good', 'Export started', 'Saved to your exports folder.');
+      UI.toast('good', 'خروجی گرفتن آغاز شد', 'در پوشه خروجی‌های شما ذخیره شد.');
       return;
     }
 
     const exportSel = target('[data-export-selected]');
     if (exportSel) {
       window.location.href = `/api/export/json?ids=${exportSel.dataset.exportSelected}`;
-      UI.toast('good', 'Export started', 'Saved to your exports folder.');
+      UI.toast('good', 'خروجی گرفتن آغاز شد', 'در پوشه خروجی‌های شما ذخیره شد.');
       return;
     }
 
@@ -152,84 +152,86 @@
   });
 
   /* ---------------------------------------------------------------- */
-  /* Actions                                                           */
+  /* کنش‌ها                                                             */
   /* ---------------------------------------------------------------- */
   function promptRename(id, currentName) {
     UI.openModal({
-      title: 'Rename competitor',
-      body: `<label>Display name</label>
+      title: 'تغییر نام رقیب',
+      body: `<label>نام نمایشی</label>
         <input class="input" id="renameInput" value="${Fmt.esc(currentName || '')}" />
-        <p class="note" style="margin-top:10px">This only changes the label inside this app.
-          The YouTube channel name is left untouched.</p>`,
+        <p class="note" style="margin-top:10px">این کار فقط برچسب داخل همین برنامه را عوض می‌کند.
+          نام کانال در یوتیوب دست‌نخورده می‌ماند.</p>`,
       buttons: [
-        { label: 'Cancel', class: 'btn-ghost' },
-        { label: 'Save', class: 'btn-primary', onClick: async () => {
+        { label: 'انصراف', class: 'btn-ghost' },
+        { label: 'ذخیره', class: 'btn-primary', onClick: async () => {
           const value = document.getElementById('renameInput').value.trim();
-          if (!value) { UI.toast('bad', 'Name required', ''); return false; }
+          if (!value) { UI.toast('bad', 'نام لازم است', ''); return false; }
           try {
             await API.patchCompetitor(id, { display_name: value });
-            UI.toast('good', 'Renamed', value);
+            UI.toast('good', 'نام تغییر کرد', value);
             go(state.route, state.params, { silent: true });
-          } catch (err) { UI.toast('bad', 'Rename failed', err.message); }
+          } catch (err) { UI.toast('bad', 'تغییر نام ناموفق بود', err.message); }
         } }
       ]
     });
   }
 
   function promptDelete(id, name) {
-    UI.confirmModal('Delete competitor',
-      `Delete "${name}" and all of its collected videos from your local database? This cannot be undone.`,
+    UI.confirmModal('حذف رقیب',
+      `«${name}» و همه ویدیوهای جمع‌آوری‌شده‌اش از پایگاه داده محلی حذف شوند؟ این کار برگشت‌پذیر نیست.`,
       async () => {
         try {
           await API.deleteCompetitor(id);
-          UI.toast('good', 'Deleted', name);
+          UI.toast('good', 'حذف شد', name);
           refreshCompetitorCount();
           go(state.route === 'competitor' ? 'competitors' : state.route, {}, { silent: true });
-        } catch (err) { UI.toast('bad', 'Delete failed', err.message); }
-      }, 'Delete');
+        } catch (err) { UI.toast('bad', 'حذف ناموفق بود', err.message); }
+      }, 'حذف');
   }
 
   function promptRpm(id, current) {
     UI.openModal({
-      title: 'Custom RPM for this competitor',
-      body: `<label>RPM in USD per 1,000 views</label>
+      title: 'RPM اختصاصی این رقیب',
+      body: `<label>RPM به دلار به ازای هر ۱۰۰۰ بازدید</label>
         <input class="input" id="rpmInput" type="number" step="0.1" min="0"
-          value="${Fmt.esc(current || '')}" placeholder="Leave empty to use the global RPM" />
-        <p class="note" style="margin-top:10px">Revenue figures are estimates derived from this
-          number and public view counts. They are not YouTube earnings data.</p>`,
+          value="${Fmt.esc(current || '')}" placeholder="خالی بگذارید تا RPM سراسری استفاده شود" />
+        <p class="note" style="margin-top:10px">ارقام درآمد، برآوردی از روی همین عدد و بازدیدهای
+          عمومی هستند. این‌ها داده درآمد یوتیوب نیستند.</p>`,
       buttons: [
-        { label: 'Cancel', class: 'btn-ghost' },
-        { label: 'Save', class: 'btn-primary', onClick: async () => {
+        { label: 'انصراف', class: 'btn-ghost' },
+        { label: 'ذخیره', class: 'btn-primary', onClick: async () => {
           const raw = document.getElementById('rpmInput').value.trim();
           try {
             await API.patchCompetitor(id, { custom_rpm: raw === '' ? null : Number(raw) });
-            UI.toast('good', 'RPM updated', raw === '' ? 'Using global RPM' : `RPM ${raw}`);
+            UI.toast('good', 'RPM به‌روز شد',
+              raw === '' ? 'از RPM سراسری استفاده می‌شود' : `RPM ${Fmt.faDigits(raw)}`);
             go(state.route, state.params, { silent: true });
-          } catch (err) { UI.toast('bad', 'Could not save RPM', err.message); }
+          } catch (err) { UI.toast('bad', 'ذخیره RPM ممکن نشد', err.message); }
         } }
       ]
     });
   }
 
   async function runReanalyze(id) {
-    UI.toast('info', 'Re-analyzing…', 'Collecting fresh data from YouTube.');
+    UI.toast('info', 'در حال تحلیل دوباره…', 'دریافت داده تازه از یوتیوب.');
     try {
       const job = await API.reanalyze(id);
       const finished = await API.pollJob(job.id, null, 1000);
       if (finished.status === 'done') {
-        UI.toast('good', 'Re-analysis complete', `${finished.result?.video_count ?? ''} videos updated`);
+        UI.toast('good', 'تحلیل دوباره کامل شد',
+          `${Fmt.faDigits(finished.result?.video_count ?? '')} ویدیو به‌روز شد`);
         go(state.route, state.params, { silent: true });
       } else {
-        UI.toast('bad', 'Re-analysis failed', finished.error?.message);
+        UI.toast('bad', 'تحلیل دوباره ناموفق بود', finished.error?.message);
       }
-    } catch (err) { UI.toast('bad', 'Re-analysis failed', err.message || String(err)); }
+    } catch (err) { UI.toast('bad', 'تحلیل دوباره ناموفق بود', err.message || String(err)); }
   }
 
   async function refreshCompetitorCount() {
     try {
       const { competitors } = await API.competitors();
-      document.getElementById('navCompetitorCount').textContent = competitors.length;
-    } catch (e) { /* offline - leave as is */ }
+      document.getElementById('navCompetitorCount').textContent = Fmt.faDigits(competitors.length);
+    } catch (e) { /* آفلاین - همان مقدار قبلی بماند */ }
   }
 
   async function refreshStatusChip() {
@@ -239,20 +241,20 @@
       const status = await API.status();
       dot.className = `status-dot ${status.overall}`;
       const ytdlp = status.checks.find((c) => c.name === 'yt-dlp');
-      text.textContent = status.overall === 'ready' ? `All tools ready`
-        : status.overall === 'warning' ? 'Ready with warnings'
-        : 'yt-dlp missing';
+      text.textContent = status.overall === 'ready' ? 'همه ابزارها آماده‌اند'
+        : status.overall === 'warning' ? 'آماده، با هشدار'
+        : 'yt-dlp نصب نیست';
       document.getElementById('statusChip').title =
-        status.checks.map((c) => `${c.name}: ${c.version || 'not found'}`).join('\n');
+        status.checks.map((c) => `${c.name}: ${c.version || 'پیدا نشد'}`).join('\n');
       if (ytdlp && ytdlp.status === 'ready') text.textContent = `yt-dlp ${ytdlp.version}`;
     } catch (e) {
       dot.className = 'status-dot missing';
-      text.textContent = 'Server unreachable';
+      text.textContent = 'سرور در دسترس نیست';
     }
   }
 
   /* ---------------------------------------------------------------- */
-  /* Quick analyze box in the top bar                                  */
+  /* جعبه تحلیل سریع در نوار بالا                                       */
   /* ---------------------------------------------------------------- */
   const quickInput = document.getElementById('quickUrl');
   const quickKind = document.getElementById('quickKind');
@@ -264,7 +266,8 @@
     quickTimer = setTimeout(async () => {
       try {
         const parsed = await API.detect(value);
-        quickKind.textContent = parsed.kind === 'unknown' ? '' : parsed.kind;
+        const KIND_FA = { channel: 'کانال', video: 'ویدیو', playlist: 'پلی‌لیست' };
+        quickKind.textContent = KIND_FA[parsed.kind] || '';
       } catch (e) { quickKind.textContent = ''; }
     }, 300);
   });
@@ -280,7 +283,7 @@
   quickInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') quickAnalyze(); });
 
   /* ---------------------------------------------------------------- */
-  /* Boot                                                              */
+  /* راه‌اندازی                                                          */
   /* ---------------------------------------------------------------- */
   window.addEventListener('popstate', () => {
     const { route, params } = parseHash();

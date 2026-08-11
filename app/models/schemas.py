@@ -1,8 +1,8 @@
-"""Typed data structures shared across the application.
+"""ساختارهای داده نوع‌دار مشترک در سراسر برنامه.
 
-The central idea is the :class:`Metric`: every number the UI shows carries a
-*quality* flag so the interface can visually separate raw YouTube data from
-values this app derived, and so missing data is never silently invented.
+ایده اصلی کلاس :class:`Metric` است: هر عددی که رابط کاربری نشان می‌دهد یک برچسب
+*کیفیت* همراه دارد تا رابط بتواند داده خام یوتیوب را از مقادیری که خود برنامه
+محاسبه کرده جدا کند و داده‌های موجود نبودن هرگز بی‌سروصدا ساخته نشوند.
 """
 from __future__ import annotations
 
@@ -12,12 +12,12 @@ from typing import Any, Optional
 
 
 class Quality(str, Enum):
-    """Provenance of a single metric value."""
+    """منشأ یک مقدار شاخص."""
 
-    COLLECTED = "collected"       # straight from yt-dlp / YouTube
-    CALCULATED = "calculated"     # deterministic math on collected data
-    ESTIMATED = "estimated"       # model-based approximation (e.g. revenue)
-    UNAVAILABLE = "unavailable"   # not obtainable -> UI shows "N/A"
+    COLLECTED = "collected"       # مستقیماً از yt-dlp / یوتیوب
+    CALCULATED = "calculated"     # محاسبه قطعی روی داده‌های دریافتی
+    ESTIMATED = "estimated"       # تخمین مبتنی بر مدل (مثلاً درآمد)
+    UNAVAILABLE = "unavailable"   # قابل دریافت نیست -> رابط کاربری «نامشخص» نشان می‌دهد
 
 
 class URLKind(str, Enum):
@@ -29,7 +29,7 @@ class URLKind(str, Enum):
 
 @dataclass
 class Metric:
-    """A single displayable metric with provenance."""
+    """یک شاخص قابل نمایش به‌همراه منشأ آن."""
 
     key: str
     label: str
@@ -72,14 +72,14 @@ def unavailable(key: str, label: str, note: str = "") -> Metric:
 
 @dataclass
 class ExtractionError(Exception):
-    """A human-readable extraction failure plus the raw detail for debugging."""
+    """خطای دریافت داده به زبان قابل فهم، به‌همراه جزئیات خام برای اشکال‌زدایی."""
 
     code: str
     message: str
     hint: str = ""
     technical: str = ""
 
-    def __str__(self) -> str:  # pragma: no cover - trivial
+    def __str__(self) -> str:  # pragma: no cover - بدیهی
         return self.message
 
     def to_dict(self) -> dict[str, Any]:

@@ -1,4 +1,4 @@
-/* Thin fetch wrapper around the local API. Normalises error payloads. */
+/* لایه نازک روی API محلی. ساختار خطاها را یکدست می‌کند. */
 (function (global) {
   'use strict';
 
@@ -14,8 +14,8 @@
     } catch (networkError) {
       throw {
         code: 'server_unreachable',
-        message: 'Cannot reach the local application server.',
-        hint: 'The window running the app may have been closed. Re-run run.bat.',
+        message: 'دسترسی به سرور محلی برنامه ممکن نیست.',
+        hint: 'شاید پنجره اجرای برنامه بسته شده باشد. دوباره run.bat را اجرا کنید.',
         technical: String(networkError)
       };
     }
@@ -28,7 +28,7 @@
       const err = (data && data.error) || {};
       throw {
         code: err.code || `http_${response.status}`,
-        message: err.message || (data && data.detail) || `Request failed (${response.status})`,
+        message: err.message || (data && data.detail) || `درخواست ناموفق بود (${Fmt.faDigits(response.status)})`,
         hint: err.hint || '',
         technical: err.technical || (text || '').slice(0, 2000)
       };
@@ -64,7 +64,7 @@
     exports: () => request('/api/exports'),
     openExportFolder: () => request('/api/exports/open-folder', { method: 'POST' }),
 
-    /** Poll a job until it finishes; onUpdate fires on every tick. */
+    /** وضعیت یک کار را تا پایان دنبال می‌کند؛ onUpdate در هر مرحله اجرا می‌شود. */
     async pollJob(jobId, onUpdate, intervalMs) {
       const wait = intervalMs || 900;
       for (;;) {

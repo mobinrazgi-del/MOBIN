@@ -1,11 +1,11 @@
-"""yt-dlp extraction layer.
+"""لایه دریافت داده با yt-dlp.
 
-This is the *only* module that talks to YouTube. It uses the yt-dlp Python API
-when the package is importable and otherwise shells out to a ``yt-dlp``
-executable, so the app works whether yt-dlp was pip-installed or installed as a
-standalone binary (common on Windows).
+این *تنها* ماژولی است که با یوتیوب ارتباط می‌گیرد. اگر بسته yt-dlp قابل ایمپورت
+باشد از API پایتونی آن استفاده می‌کند و در غیر این صورت فایل اجرایی ``yt-dlp``
+را صدا می‌زند، پس برنامه چه yt-dlp با pip نصب شده باشد و چه به‌صورت فایل اجرایی
+مستقل (که در ویندوز رایج است) کار می‌کند.
 
-No HTML scraping, no login, no cookies, no downloads - metadata only.
+بدون خزیدن در HTML، بدون ورود به حساب، بدون کوکی و بدون دانلود — فقط فراداده.
 """
 from __future__ import annotations
 
@@ -37,45 +37,45 @@ except Exception:  # pragma: no cover
 
 
 # ---------------------------------------------------------------------------
-# Error translation
+# ترجمه خطاها
 # ---------------------------------------------------------------------------
 _ERROR_PATTERNS: list[tuple[str, str, str, str]] = [
     (r"private video|this video is private", "private",
-     "This video is private, so YouTube does not expose its data.",
-     "Only public videos can be analyzed."),
+     "این ویدیو خصوصی است، بنابراین یوتیوب داده‌ای از آن ارائه نمی‌دهد.",
+     "فقط ویدیوهای عمومی قابل تحلیل هستند."),
     (r"video unavailable|has been removed|no longer available|been terminated", "unavailable",
-     "This video or channel is unavailable (removed, deleted or region-blocked).",
-     "Check the URL in a browser to confirm it still exists."),
+     "این ویدیو یا کانال در دسترس نیست (حذف شده یا در منطقه شما مسدود است).",
+     "نشانی را در مرورگر باز کنید تا از وجود آن مطمئن شوید."),
     (r"age.?restricted|sign in to confirm your age|inappropriate for some users", "age_restricted",
-     "This video is age-restricted, so YouTube requires a signed-in account.",
-     "This app never signs in, so age-restricted videos cannot be analyzed."),
+     "این ویدیو محدودیت سنی دارد و یوتیوب برای آن حساب کاربری می‌خواهد.",
+     "این برنامه هرگز وارد حساب نمی‌شود، پس چنین ویدیوهایی قابل تحلیل نیستند."),
     (r"sign in to confirm you.?re not a bot|confirm you are not a bot", "bot_check",
-     "YouTube asked for a bot check on this request.",
-     "Wait a few minutes and try again, or reduce the number of videos in Settings."),
+     "یوتیوب برای این درخواست بررسی ربات‌بودن انجام داد.",
+     "چند دقیقه صبر کنید و دوباره تلاش کنید، یا تعداد ویدیوها را در تنظیمات کم کنید."),
     (r"http error 429|too many requests|rate.?limit", "rate_limited",
-     "YouTube is rate-limiting this computer after too many requests.",
-     "Wait several minutes, then analyze fewer videos at a time."),
+     "یوتیوب به دلیل درخواست‌های زیاد، این رایانه را محدود کرده است.",
+     "چند دقیقه صبر کنید و هر بار ویدیوهای کمتری تحلیل کنید."),
     (r"members.?only|join this channel", "members_only",
-     "This content is members-only and not publicly available.", ""),
+     "این محتوا ویژه اعضاست و به‌صورت عمومی در دسترس نیست.", ""),
     (r"is not available in your country|blocked it in your country|geo.?restrict", "geo_blocked",
-     "This content is blocked in your country.", ""),
+     "این محتوا در کشور شما مسدود است.", ""),
     (r"unable to download webpage|urlopen error|temporary failure in name resolution|"
      r"getaddrinfo|connection reset|timed out|ssl|network is unreachable|connection refused",
      "network",
-     "Could not reach YouTube. This looks like a network or firewall problem.",
-     "Check your internet connection, VPN or firewall, then try again."),
+     "دسترسی به یوتیوب ممکن نشد. به نظر مشکل شبکه یا فایروال است.",
+     "اتصال اینترنت، VPN یا فایروال را بررسی کنید و دوباره تلاش کنید."),
     (r"does not have a .*tab|this channel does not have", "no_tab",
-     "That channel tab does not exist (the channel may have no uploads of that type).", ""),
+     "این بخش از کانال وجود ندارد (شاید کانال ویدیویی از این نوع نداشته باشد).", ""),
     (r"unsupported url|unable to extract|not a valid url", "unsupported",
-     "yt-dlp could not recognise that URL as YouTube content.",
-     "Paste a channel URL (youtube.com/@name) or a video URL (youtube.com/watch?v=...)."),
+     "ابزار yt-dlp این نشانی را به عنوان محتوای یوتیوب نشناخت.",
+     "نشانی کانال (youtube.com/@name) یا ویدیو (youtube.com/watch?v=...) را وارد کنید."),
     (r"premieres in|this live event will begin", "premiere",
-     "This is a scheduled premiere or upcoming live stream with no statistics yet.", ""),
+     "این یک پخش زمان‌بندی‌شده یا زنده آینده است و هنوز آماری ندارد.", ""),
 ]
 
 
 def translate_error(exc: Exception, url: str = "") -> ExtractionError:
-    """Turn a raw yt-dlp exception into a friendly, actionable message."""
+    """تبدیل خطای خام yt-dlp به پیامی قابل فهم و راهگشا."""
     raw = str(exc)
     lowered = raw.lower()
     for pattern, code, message, hint in _ERROR_PATTERNS:
@@ -83,15 +83,15 @@ def translate_error(exc: Exception, url: str = "") -> ExtractionError:
             return ExtractionError(code=code, message=message, hint=hint, technical=raw)
     return ExtractionError(
         code="extraction_failed",
-        message="YouTube extraction failed for this URL.",
-        hint="Try again in a moment. If it keeps failing, update yt-dlp from the "
-             "System Status page instructions.",
+        message="دریافت اطلاعات از یوتیوب برای این نشانی ناموفق بود.",
+        hint="کمی بعد دوباره تلاش کنید. اگر باز هم نشد، طبق راهنمای صفحه «وضعیت سیستم» "
+             "ابزار yt-dlp را به‌روز کنید.",
         technical=raw,
     )
 
 
 # ---------------------------------------------------------------------------
-# Low level runners
+# اجراکننده‌های سطح پایین
 # ---------------------------------------------------------------------------
 
 def _find_ytdlp_binary() -> Optional[str]:
@@ -99,13 +99,13 @@ def _find_ytdlp_binary() -> Optional[str]:
 
 
 def _run_cli(url: str, extra_args: list[str], timeout: int) -> dict[str, Any]:
-    """Fallback path: call the yt-dlp executable and parse its JSON output."""
+    """مسیر پشتیبان: فراخوانی فایل اجرایی yt-dlp و تجزیه خروجی JSON آن."""
     binary = _find_ytdlp_binary()
     if not binary:
         raise ExtractionError(
             code="ytdlp_missing",
-            message="yt-dlp was not found on this computer.",
-            hint="Install it with:  pip install -U yt-dlp",
+            message="ابزار yt-dlp روی این رایانه پیدا نشد.",
+            hint="با این دستور نصب کنید:  pip install -U yt-dlp",
         )
     cmd = [binary, "-J", "--no-warnings", "--ignore-config", *extra_args, url]
     creation = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
@@ -120,10 +120,10 @@ def _run_cli(url: str, extra_args: list[str], timeout: int) -> dict[str, Any]:
 
 
 class _QuietLogger:
-    """Routes yt-dlp's own output into our log instead of the user's console.
+    """خروجی خود yt-dlp را به‌جای کنسول کاربر به گزارش برنامه هدایت می‌کند.
 
-    Without this, yt-dlp prints raw ERROR lines to stderr, which would clutter
-    the console window that run.bat keeps open.
+    بدون این، yt-dlp خطوط خام ERROR را در stderr چاپ می‌کند و پنجره کنسولی که
+    run.bat باز نگه می‌دارد شلوغ می‌شود.
     """
 
     def debug(self, msg: str) -> None:
@@ -140,7 +140,7 @@ class _QuietLogger:
 
 
 def _extract(url: str, opts: dict[str, Any], timeout: int = 120) -> dict[str, Any]:
-    """Run one extraction and return the info dict."""
+    """اجرای یک بار دریافت داده و بازگرداندن دیکشنری اطلاعات."""
     merged = {**YTDLP_BASE_OPTS, "logger": _QuietLogger(), **opts}
     if HAS_YTDLP_MODULE:
         try:
@@ -149,15 +149,15 @@ def _extract(url: str, opts: dict[str, Any], timeout: int = 120) -> dict[str, An
             if info is None:
                 raise ExtractionError(
                     code="no_data",
-                    message="YouTube returned no data for this URL.",
-                    hint="The content may be private, deleted or region-blocked.",
+                    message="یوتیوب برای این نشانی داده‌ای برنگرداند.",
+                    hint="ممکن است محتوا خصوصی، حذف‌شده یا مسدود در منطقه شما باشد.",
                 )
             return ydl.sanitize_info(info) if hasattr(ydl, "sanitize_info") else info
         except ExtractionError:
             raise
         except Exception as exc:  # DownloadError, ExtractorError, network errors
             raise translate_error(exc, url) from exc
-    # CLI fallback
+    # مسیر پشتیبان خط فرمان
     args: list[str] = []
     if merged.get("extract_flat"):
         args.append("--flat-playlist")
@@ -168,7 +168,7 @@ def _extract(url: str, opts: dict[str, Any], timeout: int = 120) -> dict[str, An
 
 
 # ---------------------------------------------------------------------------
-# Normalisation
+# یکسان‌سازی داده
 # ---------------------------------------------------------------------------
 
 def _is_short(info: dict[str, Any], duration: Optional[int], max_dur: int) -> bool:
@@ -184,10 +184,10 @@ def _is_short(info: dict[str, Any], duration: Optional[int], max_dur: int) -> bo
 
 def normalize_video(info: dict[str, Any], shorts_max_duration: int = 60,
                     detail_level: str = "full") -> dict[str, Any]:
-    """Map a yt-dlp video info dict onto our stable internal shape.
+    """نگاشت دیکشنری اطلاعات ویدیوی yt-dlp روی ساختار داخلی پایدار ما.
 
-    Missing fields stay ``None`` - they are rendered as "N/A" by the UI and are
-    never guessed at.
+    فیلدهای موجود نبودن ``None`` می‌مانند — رابط کاربری آن‌ها را «نامشخص» نشان
+    می‌دهد و هرگز حدس زده نمی‌شوند.
     """
     vid = info.get("id") or info.get("video_id")
     iso_date, ts = parse_upload_date(info)
@@ -235,7 +235,7 @@ def normalize_video(info: dict[str, Any], shorts_max_duration: int = 60,
 
 
 def normalize_channel(info: dict[str, Any]) -> dict[str, Any]:
-    """Extract channel-level fields from a channel/playlist info dict."""
+    """استخراج فیلدهای سطح کانال از دیکشنری اطلاعات کانال یا پلی‌لیست."""
     channel_id = info.get("channel_id") or info.get("uploader_id") or info.get("id")
     if isinstance(channel_id, str) and channel_id.startswith("@"):
         channel_id = info.get("channel_id")
@@ -269,7 +269,7 @@ def normalize_channel(info: dict[str, Any]) -> dict[str, Any]:
 
     name = info.get("channel") or info.get("uploader") or info.get("title")
     if isinstance(name, str):
-        # yt-dlp titles channel tabs like "Name - Videos"
+        # yt-dlp عنوان بخش‌های کانال را به شکل «Name - Videos» می‌سازد
         name = re.sub(r"\s+-\s+(Videos|Shorts|Live|Streams|Playlists|Home)$", "", name).strip()
 
     return {
@@ -291,11 +291,11 @@ def normalize_channel(info: dict[str, Any]) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Public API
+# رابط عمومی این ماژول
 # ---------------------------------------------------------------------------
 
 def fetch_video(url: str, settings: dict[str, Any]) -> dict[str, Any]:
-    """Full metadata for a single video."""
+    """فراداده کامل یک ویدیو."""
     opts = {
         "socket_timeout": settings.get("socket_timeout", 30),
         "retries": settings.get("retries", 2),
@@ -305,7 +305,7 @@ def fetch_video(url: str, settings: dict[str, Any]) -> dict[str, Any]:
     if info.get("_type") in {"playlist", "multi_video"}:
         entries = [e for e in (info.get("entries") or []) if e]
         if not entries:
-            raise ExtractionError("no_data", "No video found at that URL.")
+            raise ExtractionError("no_data", "هیچ ویدیویی در این نشانی پیدا نشد.")
         info = entries[0]
     return normalize_video(info, settings.get("shorts_max_duration", 60), "full")
 
@@ -313,10 +313,10 @@ def fetch_video(url: str, settings: dict[str, Any]) -> dict[str, Any]:
 def fetch_channel_listing(url: str, settings: dict[str, Any],
                           on_step: Optional[Callable[[str, str], None]] = None
                           ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Channel metadata plus a flat list of recent uploads.
+    """فراداده کانال به‌همراه فهرست ساده‌ای از ویدیوهای اخیر.
 
-    A "flat" listing is fast but only carries titles, ids, durations and view
-    counts. Likes/comments/exact dates require the per-video deep fetch below.
+    فهرست «ساده» سریع است اما فقط عنوان، شناسه، مدت و تعداد بازدید را دارد.
+    پسند، دیدگاه و تاریخ دقیق نیاز به دریافت عمیقِ تک‌تک ویدیوها (تابع پایین) دارند.
     """
     max_videos = int(settings.get("max_videos", 30))
     notify = on_step or (lambda *_: None)
@@ -340,7 +340,7 @@ def fetch_channel_listing(url: str, settings: dict[str, Any],
 
     channel = normalize_channel(info)
     entries = [e for e in (info.get("entries") or []) if isinstance(e, dict)]
-    # A channel root URL returns tabs-as-playlists; drill into the first one.
+    # نشانی ریشه کانال، بخش‌ها را به‌شکل پلی‌لیست برمی‌گرداند؛ وارد اولی می‌شویم.
     if entries and all(e.get("_type") == "playlist" for e in entries[:1]):
         nested = entries[0].get("entries")
         if isinstance(nested, list) and nested:
@@ -374,10 +374,10 @@ def fetch_channel_listing(url: str, settings: dict[str, Any],
 def deep_fetch_videos(videos: list[dict[str, Any]], settings: dict[str, Any],
                       on_progress: Optional[Callable[[int, int], None]] = None
                       ) -> list[dict[str, Any]]:
-    """Fetch full metadata for each video in parallel, merging into the flat rows.
+    """دریافت هم‌زمان فراداده کامل هر ویدیو و ادغام آن با سطرهای فهرست ساده.
 
-    Individual failures are tolerated: the flat data is kept and the video is
-    marked so the UI can show N/A for the fields that could not be retrieved.
+    شکست تک‌تک ویدیوها تحمل می‌شود: داده ساده حفظ می‌شود و ویدیو علامت‌گذاری
+    می‌شود تا رابط کاربری برای فیلدهای دریافت‌نشده «نامشخص» نشان دهد.
     """
     if not videos:
         return []

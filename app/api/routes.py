@@ -1,4 +1,4 @@
-"""HTTP API. All endpoints are local-only JSON, consumed by the frontend."""
+"""API مبتنی بر HTTP. همه نقاط پایانی فقط محلی و JSON هستند و رابط کاربری از آن‌ها استفاده می‌کند."""
 from __future__ import annotations
 
 import json
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api")
 
 
 # ---------------------------------------------------------------------------
-# System
+# سیستم
 # ---------------------------------------------------------------------------
 
 @router.get("/status")
@@ -32,7 +32,7 @@ def get_logs(limit: int = Query(25, ge=1, le=200)) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Settings
+# تنظیمات
 # ---------------------------------------------------------------------------
 
 @router.get("/settings")
@@ -59,7 +59,7 @@ def write_settings(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             else:
                 coerced[key] = value
         except (TypeError, ValueError):
-            raise HTTPException(400, f"Invalid value for setting '{key}'")
+            raise HTTPException(400, f"مقدار نامعتبر برای تنظیم «{key}»")
     if "max_videos" in coerced:
         coerced["max_videos"] = min(coerced["max_videos"], 200)
     if "deep_workers" in coerced:
@@ -68,19 +68,19 @@ def write_settings(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Analysis
+# تحلیل
 # ---------------------------------------------------------------------------
 
 @router.post("/analyze")
 def start_analyze(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     url = (payload.get("url") or "").strip()
     if not url:
-        raise HTTPException(400, "Please paste a YouTube channel or video URL.")
+        raise HTTPException(400, "لطفاً نشانی کانال یا ویدیوی یوتیوب را وارد کنید.")
     status = system_status.collect_status()
     if not status["can_analyze"]:
         raise HTTPException(
-            503, "yt-dlp is not available on this computer, so analysis cannot run. "
-                 "See the System Status page.")
+            503, "ابزار yt-dlp روی این رایانه در دسترس نیست، پس تحلیل انجام نمی‌شود. "
+                 "صفحه «وضعیت سیستم» را ببینید.")
     job = analyzer.start_analysis(url)
     return job.to_dict()
 
@@ -89,7 +89,7 @@ def start_analyze(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
 def job_status(job_id: str) -> dict[str, Any]:
     job = analyzer.get_job(job_id)
     if job is None:
-        raise HTTPException(404, "That analysis job is no longer available.")
+        raise HTTPException(404, "این تحلیل دیگر در دسترس نیست.")
     return job.to_dict()
 
 
@@ -104,7 +104,7 @@ def detect_url(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Competitors
+# رقبا
 # ---------------------------------------------------------------------------
 
 @router.get("/competitors")
@@ -125,7 +125,7 @@ def list_competitors() -> dict[str, Any]:
 def get_competitor(competitor_id: int) -> dict[str, Any]:
     view = analyzer.build_competitor_view(competitor_id)
     if view is None:
-        raise HTTPException(404, "Competitor not found.")
+        raise HTTPException(404, "رقیب پیدا نشد.")
     return view
 
 
@@ -134,9 +134,9 @@ def patch_competitor(competitor_id: int, payload: dict[str, Any] = Body(...)) ->
     if "display_name" in payload:
         name = (payload["display_name"] or "").strip()
         if not name:
-            raise HTTPException(400, "Name cannot be empty.")
+            raise HTTPException(400, "نام نمی‌تواند خالی باشد.")
         if not repo.rename_competitor(competitor_id, name):
-            raise HTTPException(404, "Competitor not found.")
+            raise HTTPException(404, "رقیب پیدا نشد.")
     if "custom_rpm" in payload:
         raw = payload["custom_rpm"]
         rpm: Optional[float]
@@ -146,18 +146,18 @@ def patch_competitor(competitor_id: int, payload: dict[str, Any] = Body(...)) ->
             try:
                 rpm = max(0.0, float(raw))
             except (TypeError, ValueError):
-                raise HTTPException(400, "RPM must be a number.")
+                raise HTTPException(400, "RPM باید عدد باشد.")
         repo.set_custom_rpm(competitor_id, rpm)
     competitor = repo.get_competitor(competitor_id)
     if competitor is None:
-        raise HTTPException(404, "Competitor not found.")
+        raise HTTPException(404, "رقیب پیدا نشد.")
     return competitor
 
 
 @router.delete("/competitors/{competitor_id}")
 def delete_competitor(competitor_id: int) -> dict[str, Any]:
     if not repo.delete_competitor(competitor_id):
-        raise HTTPException(404, "Competitor not found.")
+        raise HTTPException(404, "رقیب پیدا نشد.")
     return {"deleted": True, "id": competitor_id}
 
 
@@ -165,15 +165,15 @@ def delete_competitor(competitor_id: int) -> dict[str, Any]:
 def reanalyze(competitor_id: int) -> dict[str, Any]:
     competitor = repo.get_competitor(competitor_id)
     if competitor is None:
-        raise HTTPException(404, "Competitor not found.")
+        raise HTTPException(404, "رقیب پیدا نشد.")
     url = competitor.get("channel_url") or competitor.get("source_url")
     if not url:
-        raise HTTPException(400, "No stored URL for this competitor.")
+        raise HTTPException(400, "نشانی ذخیره‌شده‌ای برای این رقیب وجود ندارد.")
     return analyzer.start_analysis(url).to_dict()
 
 
 # ---------------------------------------------------------------------------
-# Videos
+# ویدیوها
 # ---------------------------------------------------------------------------
 
 @router.get("/videos/{video_id}")
@@ -181,7 +181,7 @@ def get_video(video_id: str, competitor_id: Optional[int] = None) -> dict[str, A
     view = analyzer.build_video_view(video_id, competitor_id)
     if view is None:
         raise HTTPException(
-            404, "That video has not been analyzed yet. Paste its URL in Add Competitor.")
+            404, "این ویدیو هنوز تحلیل نشده است. نشانی آن را در «افزودن رقیب» وارد کنید.")
     return view
 
 
@@ -191,17 +191,17 @@ def title_analysis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Comparison and leaderboard
+# مقایسه و جدول رتبه‌بندی
 # ---------------------------------------------------------------------------
 
 @router.get("/compare")
-def compare(ids: str = Query("", description="Comma separated competitor ids")) -> dict[str, Any]:
+def compare(ids: str = Query("", description="شناسه رقبا، جداشده با کاما")) -> dict[str, Any]:
     try:
         parsed = [int(x) for x in ids.split(",") if x.strip()]
     except ValueError:
-        raise HTTPException(400, "Invalid competitor id list.")
+        raise HTTPException(400, "فهرست شناسه رقبا نامعتبر است.")
     if not parsed:
-        raise HTTPException(400, "Select at least one competitor to compare.")
+        raise HTTPException(400, "برای مقایسه حداقل یک رقیب انتخاب کنید.")
     return comparison.build_comparison(parsed)
 
 
@@ -211,7 +211,7 @@ def leaderboard(sort: str = Query("avg_views")) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Export
+# خروجی گرفتن
 # ---------------------------------------------------------------------------
 
 def _ids(ids: str) -> Optional[list[int]]:
@@ -231,7 +231,7 @@ def export_json(ids: str = Query(""), download: bool = Query(True)) -> Response:
 @router.get("/export/csv")
 def export_csv(kind: str = Query("videos"), ids: str = Query("")) -> Response:
     if kind not in {"videos", "summary"}:
-        raise HTTPException(400, "kind must be 'videos' or 'summary'")
+        raise HTTPException(400, "مقدار kind باید videos یا summary باشد")
     path, filename = exporter.export_csv(kind, _ids(ids))
     return FileResponse(path, media_type="text/csv", filename=filename)
 
@@ -245,14 +245,14 @@ def list_exports() -> dict[str, Any]:
 def download_export(name: str) -> Response:
     safe = (EXPORT_DIR / name).resolve()
     if safe.parent != EXPORT_DIR.resolve() or not safe.exists():
-        raise HTTPException(404, "Export file not found.")
+        raise HTTPException(404, "فایل خروجی پیدا نشد.")
     media = "application/json" if safe.suffix == ".json" else "text/csv"
     return FileResponse(str(safe), media_type=media, filename=safe.name)
 
 
 @router.post("/exports/open-folder")
 def open_export_folder() -> dict[str, Any]:
-    """Open the exports folder in the OS file manager (local convenience)."""
+    """باز کردن پوشه خروجی‌ها در مدیر فایل سیستم‌عامل (فقط برای راحتی کاربر محلی)."""
     import subprocess
     import sys
     try:

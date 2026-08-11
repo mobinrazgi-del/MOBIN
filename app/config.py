@@ -1,20 +1,21 @@
-"""Application configuration and default settings.
+"""پیکربندی برنامه و تنظیمات پیش‌فرض.
 
-All configuration is local. Nothing here talks to a cloud service.
-Runtime-editable settings live in the SQLite ``settings`` table
-(see ``app.database.repository``); this module only holds paths and defaults.
+همه پیکربندی محلی است. هیچ چیزی اینجا با سرویس ابری حرف نمی‌زند.
+تنظیماتی که هنگام اجرا قابل تغییرند در جدول ``settings`` پایگاه داده SQLite
+نگهداری می‌شوند (نگاه کنید به ``app.database.repository``)؛ این ماژول فقط
+مسیرها و مقادیر پیش‌فرض را نگه می‌دارد.
 """
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
-APP_NAME = "YouTube Competitor Analyzer"
-APP_SUBTITLE = "Local research dashboard for YouTube channels and videos"
+APP_NAME = "تحلیلگر رقبای یوتیوب"
+APP_SUBTITLE = "داشبورد تحلیل محلی کانال‌ها و ویدیوهای یوتیوب"
 APP_VERSION = "1.0.0"
 
 # ---------------------------------------------------------------------------
-# Paths
+# مسیرها
 # ---------------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
 APP_DIR = BASE_DIR / "app"
@@ -29,39 +30,39 @@ for _d in (DATA_DIR, EXPORT_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------------------
-# Server
+# سرور
 # ---------------------------------------------------------------------------
 HOST = os.environ.get("YCA_HOST", "127.0.0.1")
 PORT = int(os.environ.get("YCA_PORT", "8420"))
 
 # ---------------------------------------------------------------------------
-# Extraction defaults (user-overridable from the Settings page)
+# پیش‌فرض‌های دریافت داده (کاربر می‌تواند از صفحه تنظیمات تغییرشان دهد)
 # ---------------------------------------------------------------------------
 DEFAULT_SETTINGS: dict[str, object] = {
-    # How many recent videos to keep per channel.
+    # چند ویدیوی اخیر برای هر کانال نگه داشته شود.
     "max_videos": 30,
-    # Fetch full per-video metadata (likes / comments / tags / exact date).
-    # Without this, yt-dlp's fast "flat" listing has no like or comment counts.
+    # دریافت فراداده کامل هر ویدیو (پسند / دیدگاه / برچسب / تاریخ دقیق).
+    # بدون این، فهرست سریع و ساده yt-dlp تعداد پسند و دیدگاه ندارد.
     "deep_fetch": True,
-    # Parallel yt-dlp workers for deep fetch. Keep low to stay polite.
+    # تعداد کارگرهای هم‌زمان yt-dlp برای دریافت عمیق. کم نگه دارید تا فشار زیادی وارد نشود.
     "deep_workers": 4,
-    # Also scan the channel's /shorts tab so the Shorts ratio is reliable.
+    # بخش /shorts کانال هم بررسی شود تا نسبت شورتز قابل اتکا باشد.
     "include_shorts_tab": True,
-    # Socket timeout (seconds) handed to yt-dlp.
+    # مهلت سوکت (ثانیه) که به yt-dlp داده می‌شود.
     "socket_timeout": 30,
-    # Retries for a single extraction attempt.
+    # تعداد تلاش مجدد برای یک بار دریافت داده.
     "retries": 2,
-    # Revenue mode
+    # حالت درآمد
     "revenue_mode": False,
-    "global_rpm": 2.0,          # USD per 1000 monetised views (user supplied)
+    "global_rpm": 2.0,          # دلار به ازای هر ۱۰۰۰ بازدید درآمدزا (ورودی کاربر)
     "currency_code": "USD",
-    "currency_rate": 1.0,        # 1 USD = N local currency (manual, never live)
-    # Duration (seconds) at or below which a video counts as a Short when the
-    # /shorts tab could not confirm it.
+    "currency_rate": 1.0,        # ۱ دلار = چند واحد پول محلی (دستی، هرگز زنده دریافت نمی‌شود)
+    # مدتی (ثانیه) که ویدیوی مساوی یا کوتاه‌تر از آن، وقتی بخش /shorts نتواند
+    # تأیید کند، شورتز حساب می‌شود.
     "shorts_max_duration": 60,
 }
 
-# yt-dlp base options shared by every extraction call.
+# گزینه‌های پایه yt-dlp که همه فراخوانی‌های دریافت داده از آن استفاده می‌کنند.
 YTDLP_BASE_OPTS: dict[str, object] = {
     "quiet": True,
     "no_warnings": True,
@@ -69,7 +70,7 @@ YTDLP_BASE_OPTS: dict[str, object] = {
     "skip_download": True,
     "ignoreerrors": False,
     "nocheckcertificate": False,
-    # Never touch the user's browser cookies or account.
+    # هرگز به کوکی‌ها یا حساب کاربری مرورگر کاربر دست زده نمی‌شود.
     "cookiefile": None,
     "cookiesfrombrowser": None,
 }

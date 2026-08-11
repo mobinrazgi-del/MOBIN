@@ -1,4 +1,4 @@
-"""Data-access layer: everything that reads or writes SQLite lives here."""
+"""لایه دسترسی به داده: هر چیزی که از SQLite می‌خواند یا در آن می‌نویسد اینجاست."""
 from __future__ import annotations
 
 import json
@@ -33,11 +33,11 @@ def row_to_dict(row) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Settings
+# تنظیمات
 # ---------------------------------------------------------------------------
 
 def get_settings() -> dict[str, Any]:
-    """Merged defaults + user overrides, with original types preserved."""
+    """ترکیب مقادیر پیش‌فرض با تغییرات کاربر، با حفظ نوع اصلی داده‌ها."""
     settings = dict(DEFAULT_SETTINGS)
     with get_conn() as conn:
         for row in conn.execute("SELECT key, value FROM settings"):
@@ -60,14 +60,14 @@ def update_settings(updates: dict[str, Any]) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Competitors
+# رقبا
 # ---------------------------------------------------------------------------
 
 def upsert_competitor(channel: dict[str, Any], source_url: str) -> int:
-    """Insert or update a competitor keyed on channel_id. Returns its row id."""
+    """درج یا به‌روزرسانی یک رقیب بر پایه channel_id. شناسه سطر را برمی‌گرداند."""
     now = _now()
     channel_id = channel.get("channel_id")
-    name = channel.get("channel_name") or channel.get("handle") or "Unknown channel"
+    name = channel.get("channel_name") or channel.get("handle") or "کانال نامشخص"
     payload = (
         channel_id,
         name,
@@ -169,11 +169,11 @@ def delete_competitor(competitor_id: int) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Videos
+# ویدیوها
 # ---------------------------------------------------------------------------
 
 def replace_videos(competitor_id: int, videos: list[dict[str, Any]]) -> int:
-    """Replace the stored video set for a competitor (re-analysis is idempotent)."""
+    """جایگزینی مجموعه ویدیوهای ذخیره‌شده یک رقیب (تحلیل مجدد نتیجه را تکرار نمی‌کند)."""
     now = _now()
     with get_conn() as conn:
         conn.execute("DELETE FROM videos WHERE competitor_id = ?", (competitor_id,))
@@ -268,7 +268,7 @@ def find_video_anywhere(video_id: str) -> Optional[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
-# Metrics snapshots
+# عکس‌های لحظه‌ای شاخص‌ها
 # ---------------------------------------------------------------------------
 
 def save_metrics(competitor_id: int, metrics: dict[str, Any]) -> None:
@@ -277,7 +277,7 @@ def save_metrics(competitor_id: int, metrics: dict[str, Any]) -> None:
             "INSERT INTO metrics_snapshots(competitor_id, created_at, metrics_json) VALUES (?,?,?)",
             (competitor_id, _now(), _dumps(metrics)),
         )
-        # keep the 20 most recent snapshots per competitor
+        # فقط ۲۰ عکس لحظه‌ای اخیر برای هر رقیب نگه داشته می‌شود
         conn.execute(
             """DELETE FROM metrics_snapshots
                WHERE competitor_id = ? AND id NOT IN (
@@ -298,7 +298,7 @@ def latest_metrics(competitor_id: int) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Standalone analyzed videos
+# ویدیوهای تحلیل‌شده مستقل
 # ---------------------------------------------------------------------------
 
 def save_analyzed_video(video: dict[str, Any], competitor_id: Optional[int]) -> None:
@@ -344,7 +344,7 @@ def list_analyzed_videos(limit: int = 50) -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
-# Extraction log
+# گزارش دریافت داده
 # ---------------------------------------------------------------------------
 
 def log_extraction(url: str, kind: str, status: str, message: str, technical: str = "") -> None:

@@ -1,220 +1,245 @@
-# YouTube Competitor Analyzer — Version 1
+# تحلیلگر رقبای یوتیوب — نسخه ۱
 
-A **local** desktop-style research dashboard for analyzing YouTube channels and videos.
-Paste a URL, click Analyze, explore the data, export it. Everything runs on your own
-computer — no cloud backend, no account login, no paid APIs.
+یک داشبورد تحلیل **کاملاً محلی** برای بررسی کانال‌ها و ویدیوهای یوتیوب.
+نشانی را وارد کنید، دکمه «تحلیل کن» را بزنید، داده‌ها را ببینید و خروجی بگیرید.
+همه چیز روی رایانه خودتان اجرا می‌شود — بدون سرویس ابری، بدون ورود به حساب، بدون API پولی.
 
-![status](https://img.shields.io/badge/version-1.0.0-6d8cff) ![local](https://img.shields.io/badge/data-100%25%20local-31d0a5)
+![status](https://img.shields.io/badge/version-1.0.0-6d8cff) ![local](https://img.shields.io/badge/data-100%25%20local-31d0a5) ![lang](https://img.shields.io/badge/UI-فارسی%20(RTL)-8b6dff)
+
+> **زبان رابط:** کل برنامه فارسی و راست‌به‌چپ (RTL) است؛ اعداد فارسی و تاریخ‌ها شمسی نمایش داده می‌شوند.
 
 ---
 
-## Quick start (Windows)
+## شروع سریع (ویندوز)
 
-1. **Double-click `run.bat`**
-2. Wait for the first-run setup (creates a local Python environment and installs packages — once only)
-3. Your browser opens at **http://localhost:8420**
-4. Paste a YouTube channel or video URL
-5. Click **Analyze**
+1. روی **`run.bat`** دوبار کلیک کنید
+2. منتظر بمانید تا آماده‌سازی اولین اجرا انجام شود (یک محیط پایتون محلی می‌سازد و بسته‌ها را نصب می‌کند — فقط یک بار)
+3. مرورگر شما روی **http://localhost:8420** باز می‌شود
+4. نشانی کانال یا ویدیوی یوتیوب را وارد کنید
+5. روی **تحلیل کن** بزنید
 
-Keep the black console window open while you use the app. Close it (or press Ctrl+C) to stop.
+تا وقتی از برنامه استفاده می‌کنید، پنجره مشکی کنسول را باز نگه دارید. برای توقف آن را ببندید یا Ctrl+C بزنید.
 
-> On macOS / Linux use `./run.sh` instead.
+> در مک و لینوکس به‌جای آن `./run.sh` را اجرا کنید.
 
-### What you need installed
-`run.bat` checks for these and tells you if something is missing:
+### چه چیزی باید نصب باشد
+فایل `run.bat` این موارد را بررسی می‌کند و اگر چیزی کم باشد به شما می‌گوید:
 
-| Tool | Required? | Purpose |
+| ابزار | لازم است؟ | کاربرد |
 |---|---|---|
-| Python 3.10+ | **Yes** | Runs the application |
-| yt-dlp | **Yes** | All YouTube data extraction (installed automatically into the local environment) |
-| Node.js | Optional | JavaScript runtime yt-dlp can use when YouTube ships new player challenges |
-| FFmpeg | Optional | Not needed — this app only reads metadata, never downloads video |
+| پایتون ۳٫۱۰ یا بالاتر | **بله** | اجرای برنامه |
+| yt-dlp | **بله** | دریافت همه داده‌های یوتیوب (به‌صورت خودکار در محیط محلی نصب می‌شود) |
+| Node.js | اختیاری | مفسر جاوااسکریپت که yt-dlp هنگام تغییرات پخش‌کننده یوتیوب از آن استفاده می‌کند |
+| FFmpeg | اختیاری | لازم نیست — این برنامه فقط فراداده می‌خواند و هرگز ویدیو دانلود نمی‌کند |
 
-The **Settings / System Status** page shows ✅ / ⚠️ / ❌ for each tool plus detected versions.
-The app never installs or updates anything by itself.
-
----
-
-## What it does
-
-### Add Competitor
-Paste any public YouTube URL. The app auto-detects whether it is a **channel**, **video** or
-**playlist**, then runs extraction on a background thread with live progress
-(`Analyzing URL → Detecting channel → Collecting video data → Calculating metrics → Saving results`).
-The interface never freezes.
-
-### Channel analysis
-Collects channel name, URL, ID, description, avatar, subscribers, total views, video count,
-country and verified status — plus up to **30 recent uploads** (configurable to 200), each with
-title, URL, ID, upload date, duration, views, likes, comments, thumbnail, description, tags,
-categories and live status.
-
-### Calculated metrics
-Average / median / max / min views · views per day · estimated monthly views · average and median
-duration · upload frequency · videos per month and week · Shorts vs long-form ratio · engagement,
-like and comment rates · views-per-subscriber · recent performance trend (newer half vs older half
-of the sample, compared by views/day so older videos' extra accumulation time doesn't skew it).
-
-### Top videos & video table
-Top 10 sortable by views, likes, comments, views/day, upload date or duration. The full video table
-adds search, filtering (long-form / Shorts / last 30 days / top 25%), column sorting and pagination.
-
-### Video detail page
-Full statistics, calculated rates, tags, category, description — plus **Title Analysis**: a
-deterministic, rule-based (not AI) pattern detector that tags titles as *Curiosity, Challenge,
-Survival, Time Constraint, Location, Food, Person, Result Oriented, Emotional, Superlative,
-Urgency, Negative Framing, List Format, Question, Contains Numbers* and more. These are labelled
-**observed patterns** — the app never claims they caused a video's performance.
-
-### Compare & Leaderboard
-Select any number of saved competitors for a side-by-side metric table (★ marks the strongest value
-per metric) with charts for average views, median views, upload frequency, views/day, Shorts ratio
-and performance distribution. The leaderboard ranks by any metric independently — there is no
-arbitrary single "winner score".
-
-### Revenue mode (optional, off by default)
-Enter a **global RPM** or a **per-competitor custom RPM** to see estimated monthly revenue,
-revenue per video and revenue efficiency. Currency conversion is manual — **no live exchange rate is
-ever fetched**. Every figure is explicitly labelled *Estimated* and is a projection from public view
-counts, not YouTube earnings data.
-
-### Export
-- **JSON** — complete structured dataset (`export_format: "yca.v1"`): channel facts, every collected
-  video, all metrics with their quality flags, title patterns and revenue estimates. Designed to be
-  handed to another tool for deeper analysis.
-- **CSV (videos)** — one row per video.
-- **CSV (summary)** — one row per competitor, with `_collected` / `_calc` / `_est` column suffixes.
-
-Files download through the browser *and* are saved to the `exports/` folder.
+صفحه **تنظیمات / وضعیت سیستم** برای هر ابزار ✅ / ⚠️ / ❌ به همراه نسخه شناسایی‌شده نشان می‌دهد.
+برنامه هرگز خودش چیزی نصب یا به‌روزرسانی نمی‌کند.
 
 ---
 
-## Data honesty
+## چه کاری انجام می‌دهد
 
-Every metric carries one of four internal states, shown as a coloured pill in the UI:
+### افزودن رقیب
+هر نشانی عمومی یوتیوب را وارد کنید. برنامه خودش تشخیص می‌دهد که **کانال**، **ویدیو** یا
+**پلی‌لیست** است، سپس دریافت داده را روی یک نخ پس‌زمینه با نمایش زنده پیشرفت اجرا می‌کند
+(`بررسی نشانی ← شناسایی کانال ← جمع‌آوری داده ویدیوها ← محاسبه شاخص‌ها ← ذخیره نتایج`).
+رابط کاربری هیچ‌وقت قفل نمی‌شود.
 
-| State | Meaning |
+### تحلیل کانال
+نام کانال، نشانی، شناسه، توضیحات، تصویر پروفایل، مشترکان، کل بازدید، تعداد ویدیو، کشور و وضعیت
+تأیید را جمع می‌کند — به‌علاوه تا **۳۰ ویدیوی اخیر** (قابل تنظیم تا ۲۰۰)، هرکدام با عنوان، نشانی،
+شناسه، تاریخ انتشار، مدت، بازدید، پسند، دیدگاه، تصویر بندانگشتی، توضیحات، برچسب‌ها، دسته‌بندی و
+وضعیت پخش زنده.
+
+### شاخص‌های محاسبه‌شده
+میانگین / میانه / بیشترین / کمترین بازدید · بازدید روزانه · بازدید ماهانه تخمینی · میانگین و میانه
+مدت · تناوب انتشار · ویدیو در ماه و هفته · نسبت شورتز به ویدیوی بلند · نرخ تعامل، پسند و دیدگاه ·
+بازدید به ازای هر مشترک · روند عملکرد اخیر (نیمه جدیدتر در برابر نیمه قدیمی‌تر نمونه، بر پایه بازدید
+روزانه تا زمان بیشترِ در دسترس بودن ویدیوهای قدیمی نتیجه را منحرف نکند).
+
+### ویدیوهای برتر و جدول ویدیوها
+۱۰ ویدیوی برتر با مرتب‌سازی بر پایه بازدید، پسند، دیدگاه، بازدید روزانه، تاریخ انتشار یا مدت.
+جدول کامل ویدیوها جست‌وجو، فیلتر (ویدیوی بلند / شورتز / ۳۰ روز اخیر / ۲۵٪ برتر)، مرتب‌سازی ستونی و
+صفحه‌بندی دارد.
+
+### صفحه جزئیات ویدیو
+آمار کامل، نرخ‌های محاسبه‌شده، برچسب‌ها، دسته‌بندی، توضیحات — به‌علاوه **تحلیل عنوان**: یک
+شناساگر الگوی قطعی و قاعده‌محور (نه هوش مصنوعی) که عنوان‌ها را با برچسب‌هایی مثل *کنجکاوی، چالش،
+بقا و خطر، محدودیت زمانی، مکان، غذا، اشخاص، نتیجه‌محور، احساسی، صفت برترین، فوریت، قاب منفی،
+فهرستی، پرسشی، دارای عدد* و مانند این‌ها نشانه‌گذاری می‌کند. قواعد هم برای عنوان‌های **فارسی** و هم
+**انگلیسی** کار می‌کنند. این‌ها صراحتاً **الگوهای مشاهده‌شده** نامیده می‌شوند — برنامه هرگز ادعا
+نمی‌کند که این الگوها باعث عملکرد ویدیو شده‌اند.
+
+### مقایسه و جدول رتبه‌بندی
+هر تعداد رقیب ذخیره‌شده را برای یک جدول شاخص کنار هم انتخاب کنید (★ بهترین مقدار هر شاخص را نشان
+می‌دهد) به همراه نمودارهای میانگین بازدید، میانه بازدید، تناوب انتشار، بازدید روزانه، نسبت شورتز و
+توزیع عملکرد. جدول رتبه‌بندی هر شاخص را جداگانه رتبه می‌دهد — هیچ «امتیاز برنده» دلبخواهی واحدی
+وجود ندارد.
+
+### حالت درآمد (اختیاری، به‌صورت پیش‌فرض خاموش)
+یک **RPM سراسری** یا **RPM اختصاصی برای هر رقیب** وارد کنید تا درآمد ماهانه تخمینی، درآمد هر ویدیو و
+بازده درآمدی را ببینید. تبدیل واحد پول دستی است — **هیچ نرخ ارز زنده‌ای دریافت نمی‌شود**. هر رقم
+صراحتاً با برچسب *تخمینی* مشخص می‌شود و برآوردی از روی بازدیدهای عمومی است، نه داده درآمد یوتیوب.
+
+### خروجی گرفتن
+- **JSON** — مجموعه داده ساختاریافته کامل (`export_format: "yca.v1"`): مشخصات کانال، همه ویدیوهای
+  جمع‌آوری‌شده، همه شاخص‌ها به همراه برچسب کیفیت، الگوهای عنوان و برآوردهای درآمد. برای تحلیل
+  عمیق‌تر در ابزارهای دیگر طراحی شده است.
+- **CSV (ویدیوها)** — یک سطر برای هر ویدیو.
+- **CSV (خلاصه)** — یک سطر برای هر رقیب.
+
+سرستون‌های CSV فارسی هستند و فایل‌ها با کدگذاری `utf-8-sig` ذخیره می‌شوند تا اکسل ویندوز متن فارسی را
+درست باز کند. فایل‌ها هم از طریق مرورگر دانلود می‌شوند و هم در پوشه `exports/` ذخیره می‌مانند.
+
+---
+
+## صداقت در داده‌ها
+
+هر شاخص یکی از چهار وضعیت درونی را دارد که در رابط کاربری به شکل یک برچسب رنگی نمایش داده می‌شود:
+
+| وضعیت | معنا |
 |---|---|
-| 🟢 `collected` | Came directly from YouTube via yt-dlp |
-| 🔵 `calculated` | Derived by this app from collected data |
-| 🟡 `estimated` | Projection based on assumptions you supplied (revenue) |
-| ⚪ `unavailable` | Not obtainable — displayed as **N/A** |
+| 🟢 `دریافتی` | مستقیماً از یوتیوب و با yt-dlp گرفته شده |
+| 🔵 `محاسبه‌شده` | توسط این برنامه از داده‌های دریافتی محاسبه شده |
+| 🟡 `تخمینی` | برآورد بر پایه فرض‌هایی که خودتان وارد کرده‌اید (درآمد) |
+| ⚪ `نامشخص` | قابل دریافت نبود — به‌صورت **نامشخص** نمایش داده می‌شود |
 
-**Missing data is never invented and never silently becomes zero.** If YouTube doesn't expose a
-like count, the app shows `N/A` and excludes that video from like-rate math rather than treating it
-as 0 likes.
-
----
-
-## Privacy & security
-
-- All data stays in a local SQLite file (`data/analyzer.db`)
-- No account login, no credentials, no cookies, no telemetry, no cloud upload
-- The only outbound traffic is yt-dlp reading public YouTube pages
-- The server binds to `127.0.0.1` (localhost only) by default
+**داده‌های موجود نبودن هرگز ساخته نمی‌شوند و هیچ‌وقت بی‌سروصدا صفر نمی‌شوند.** اگر یوتیوب تعداد
+پسند را ارائه ندهد، برنامه «نامشخص» نشان می‌دهد و آن ویدیو را از محاسبه نرخ پسند کنار می‌گذارد،
+نه اینکه آن را صفر لایک در نظر بگیرد.
 
 ---
 
-## Project structure
+## حریم خصوصی و امنیت
+
+- همه داده‌ها در یک فایل SQLite محلی می‌مانند (`data/analyzer.db`)
+- بدون ورود به حساب، بدون رمز، بدون کوکی، بدون ارسال آمار، بدون بارگذاری ابری
+- تنها ترافیک خروجی، خواندن صفحات عمومی یوتیوب توسط yt-dlp است
+- سرور به‌صورت پیش‌فرض فقط روی `127.0.0.1` (فقط همین رایانه) گوش می‌دهد
+
+---
+
+## ساختار پروژه
 
 ```
 youtube-competitor-analyzer/
-├── run.bat                      # Windows launcher (double-click this)
-├── run.sh                       # macOS / Linux launcher
+├── run.bat                      # اجراکننده ویندوز (روی این دوبار کلیک کنید)
+├── run.sh                       # اجراکننده مک / لینوکس
 ├── requirements.txt
 ├── app/
-│   ├── main.py                  # FastAPI app, routes the SPA + error handlers
-│   ├── config.py                # Paths, defaults, server settings
-│   ├── api/routes.py            # JSON API endpoints
-│   ├── models/schemas.py        # Metric/Quality/Job types
+│   ├── main.py                  # برنامه FastAPI، سرو کردن رابط و مدیریت خطاها
+│   ├── config.py                # مسیرها، مقادیر پیش‌فرض و تنظیمات سرور
+│   ├── api/routes.py            # نقاط پایانی JSON
+│   ├── models/schemas.py        # نوع‌های Metric/Quality/Job
 │   ├── database/
-│   │   ├── schema.sql           # SQLite schema
-│   │   ├── db.py                # Connection handling
-│   │   └── repository.py        # All SQL lives here
+│   │   ├── schema.sql           # ساختار SQLite
+│   │   ├── db.py                # مدیریت اتصال
+│   │   └── repository.py        # همه کوئری‌های SQL اینجاست
 │   ├── services/
-│   │   ├── extractor.py         # yt-dlp layer + error translation
-│   │   ├── analyzer.py          # Orchestration + background jobs
-│   │   ├── metrics.py           # Deterministic metric math
-│   │   ├── title_analyzer.py    # Rule-based title patterns
-│   │   ├── revenue.py           # RPM-based estimates
-│   │   ├── comparison.py        # Compare + leaderboard
-│   │   ├── exporter.py          # CSV / JSON export
-│   │   └── system_status.py     # Tool detection
-│   ├── utils/                   # URL parsing, formatting
+│   │   ├── extractor.py         # لایه yt-dlp و ترجمه خطاها به فارسی
+│   │   ├── analyzer.py          # هماهنگی و کارهای پس‌زمینه
+│   │   ├── metrics.py           # محاسبات قطعی شاخص‌ها
+│   │   ├── title_analyzer.py    # الگوهای قاعده‌محور عنوان (فارسی و انگلیسی)
+│   │   ├── revenue.py           # برآوردهای مبتنی بر RPM
+│   │   ├── comparison.py        # مقایسه و جدول رتبه‌بندی
+│   │   ├── exporter.py          # خروجی CSV / JSON
+│   │   └── system_status.py     # شناسایی ابزارها
+│   ├── utils/                   # تجزیه نشانی و قالب‌بندی
 │   └── frontend/
-│       ├── templates/index.html
-│       └── static/css|js/       # Dashboard UI (vanilla JS, no build step)
-├── data/                        # SQLite database (git-ignored)
-├── exports/                     # Exported files (git-ignored)
-└── tests/                       # Test suite + yt-dlp fixtures
+│       ├── templates/index.html # پوسته RTL با lang="fa"
+│       └── static/css|js/       # رابط داشبورد (جاوااسکریپت خالص، بدون مرحله build)
+├── data/                        # پایگاه داده SQLite (در git نادیده گرفته می‌شود)
+├── exports/                     # فایل‌های خروجی (در git نادیده گرفته می‌شود)
+└── tests/                       # مجموعه آزمون و داده‌های نمونه yt-dlp
 ```
 
-Concerns are separated: UI, extraction, data processing, database, export and configuration each
-live in their own module. No giant single file.
+هر بخش جداگانه است: رابط کاربری، دریافت داده، پردازش، پایگاه داده، خروجی و پیکربندی هرکدام در
+ماژول خودشان هستند. هیچ فایل غول‌پیکر یکپارچه‌ای وجود ندارد.
 
 ---
 
-## Settings you can tune
+## نکات فارسی‌سازی و RTL
 
-| Setting | Default | Notes |
+- صفحه با `<html lang="fa" dir="rtl">` رندر می‌شود و کل چیدمان از خاصیت‌های منطقی CSS
+  (`inset-inline-start`، `margin-inline-start`، `border-inline-end`، `text-align:start`) استفاده
+  می‌کند، پس آینه‌سازی چیدمان درست انجام می‌شود.
+- **اعداد فارسی** در سراسر رابط استفاده می‌شوند (`۱٫۲ میلیون`، `۳۴۰ هزار`، `۴٫۲۰٪`) و
+  **تاریخ‌ها شمسی** هستند (`۲۵ اسفند ۱۴۰۲`) از طریق `toLocaleDateString('fa-IR')`.
+- نشانی‌ها، شناسه‌های ویدیو و متن‌های کد با `direction:ltr` و `unicode-bidi:plaintext` نمایش داده
+  می‌شوند تا داخل متن راست‌به‌چپ به هم نریزند. عنوان ویدیوها `unicode-bidi:plaintext` دارند تا
+  عنوان‌های فارسی و انگلیسی هرکدام جهت درست خودشان را بگیرند.
+- قلم‌ها به ترتیب Vazirmatn، IRANSans، IRANYekan و سپس Segoe UI / Tahoma امتحان می‌شوند. اگر قلم
+  فارسی اختصاصی روی سیستم نصب نباشد، قلم‌های همراه ویندوز، مک و لینوکس فارسی را درست نمایش می‌دهند.
+  برای ظاهر بهتر می‌توانید [Vazirmatn](https://github.com/rastikerdar/vazirmatn) را نصب کنید.
+- ستون‌های عددی جدول‌ها `direction:ltr` دارند تا اعداد چندرقمی درست خوانده شوند.
+
+---
+
+## تنظیماتی که می‌توانید تغییر دهید
+
+| تنظیم | پیش‌فرض | توضیح |
 |---|---|---|
-| Videos per channel | 30 | Up to 200. Higher = slower, more rate-limit risk |
-| Collect full video details | On | Off is much faster but leaves likes/comments/tags as N/A |
-| Parallel workers | 4 | 1–8 simultaneous yt-dlp requests |
-| Scan Shorts tab | On | Makes the Shorts/long-form split reliable |
-| Network timeout | 30s | Per request |
-| Revenue mode | Off | Enables RPM-based estimates |
+| تعداد ویدیو در هر کانال | ۳۰ | تا ۲۰۰. بیشتر = کندتر و احتمال محدودشدن بالاتر |
+| دریافت جزئیات کامل ویدیوها | روشن | خاموش بسیار سریع‌تر است اما پسند/دیدگاه/برچسب «نامشخص» می‌مانند |
+| پردازش‌های هم‌زمان | ۴ | ۱ تا ۸ درخواست هم‌زمان yt-dlp |
+| بررسی بخش شورتز | روشن | تفکیک شورتز از ویدیوی بلند را قابل اتکا می‌کند |
+| مهلت شبکه | ۳۰ ثانیه | برای هر درخواست |
+| حالت درآمد | خاموش | برآوردهای مبتنی بر RPM را فعال می‌کند |
 
 ---
 
-## Troubleshooting
+## عیب‌یابی
 
-**"Could not reach YouTube"** — network, firewall or VPN issue. The error panel's *Technical details*
-section shows the raw yt-dlp message.
+**«دسترسی به یوتیوب ممکن نشد»** — مشکل شبکه، فایروال یا VPN. بخش *جزئیات فنی* در پنل خطا پیام خام
+yt-dlp را نشان می‌دهد.
 
-**"YouTube is rate-limiting this computer"** — wait a few minutes, then lower *Videos per channel*
-and *Parallel workers* in Settings.
+**«یوتیوب به دلیل درخواست‌های زیاد، این رایانه را محدود کرده است»** — چند دقیقه صبر کنید، سپس در
+تنظیمات *تعداد ویدیو در هر کانال* و *پردازش‌های هم‌زمان* را کم کنید.
 
-**Extraction suddenly fails for everything** — YouTube changed something. Update yt-dlp:
+**ناگهان همه دریافت‌ها ناموفق می‌شوند** — یوتیوب چیزی را تغییر داده است. yt-dlp را به‌روز کنید:
 ```
 .venv\Scripts\python.exe -m pip install -U yt-dlp
 ```
-The System Status page warns you when your yt-dlp build is more than 4 months old.
+صفحه وضعیت سیستم وقتی نسخه yt-dlp شما بیش از ۴ ماه قدیمی باشد به شما هشدار می‌دهد.
 
-**Likes/comments show N/A** — either the creator hid them, or *Collect full video details* is off.
+**پسند و دیدگاه «نامشخص» نشان داده می‌شوند** — یا سازنده آن‌ها را پنهان کرده، یا گزینه *دریافت
+جزئیات کامل ویدیوها* خاموش است.
 
-**Port 8420 already in use** — set a different port before launching: `set YCA_PORT=8500`
+**پورت ۸۴۲۰ در حال استفاده است** — پیش از اجرا پورت دیگری تعیین کنید: `set YCA_PORT=8500`
+
+**متن فارسی در اکسل به‌هم‌ریخته است** — فایل‌های CSV با کدگذاری `utf-8-sig` نوشته می‌شوند و باید
+درست باز شوند. اگر باز هم مشکل داشتید، در اکسل از `Data → From Text/CSV` با کدگذاری UTF-8 استفاده کنید.
 
 ---
 
-## Running the tests
+## اجرای آزمون‌ها
 
 ```
 .venv\Scripts\python.exe -m unittest tests.test_app -v
 ```
 
-45 tests cover URL parsing, error translation, title analysis, metric math, revenue, the full
-extract→store→read pipeline, persistence, comparison, exports and the HTTP API. They use recorded
-yt-dlp fixtures, so they run offline and deterministically.
+۴۶ آزمون شامل تجزیه نشانی، ترجمه خطاها، تحلیل عنوان (فارسی و انگلیسی)، محاسبات شاخص، درآمد، کل
+زنجیره دریافت←ذخیره←خواندن، ماندگاری داده، مقایسه، خروجی‌ها و لایه HTTP را پوشش می‌دهند. این آزمون‌ها
+از داده‌های ضبط‌شده yt-dlp استفاده می‌کنند، پس آفلاین و به‌صورت قطعی اجرا می‌شوند.
 
-`tests/seed_preview.py` can populate the database with clearly-labelled `SAMPLE` competitors for
-interface testing on machines where YouTube is unreachable. The application itself never uses it;
-remove them with `python -m tests.seed_preview --clear`.
+فایل `tests/seed_preview.py` می‌تواند پایگاه داده را با رقبای نمونه‌ای که به‌وضوح با `SAMPLE`
+برچسب خورده‌اند پر کند تا رابط کاربری روی رایانه‌هایی که به یوتیوب دسترسی ندارند آزمایش شود. خود
+برنامه هرگز از آن استفاده نمی‌کند؛ با `python -m tests.seed_preview --clear` می‌توانید پاکشان کنید.
 
 ---
 
-## Known limitations (Version 1)
+## محدودیت‌های شناخته‌شده (نسخه ۱)
 
-- **Channel creation date** and **channel-level country** are not exposed by yt-dlp for most
-  channels → shown as `N/A`.
-- **Metrics reflect the analyzed sample** (recent N uploads), not the entire channel history.
-  Estimated monthly views deliberately ignore the back catalogue, so for large channels they are a
-  floor rather than a ceiling.
-- **Playlists** are detected and handled through the channel path, but are not a first-class feature.
-- **Shorts detection** relies on the `/shorts` tab plus a duration fallback (≤60s). A long-form
-  video under 60 seconds may be misclassified when the Shorts tab is unavailable.
-- **Deep fetch is one request per video** — analyzing 30 videos takes roughly 30–90 seconds
-  depending on your connection.
-- **Age-restricted, private and members-only videos cannot be analyzed** — the app never signs in.
-- **No historical tracking yet.** Re-analyzing replaces the stored video set; metric snapshots are
-  kept (last 20 per competitor) but not yet charted over time.
+- **تاریخ ساخت کانال** و **کشور در سطح کانال** برای بیشتر کانال‌ها توسط yt-dlp ارائه نمی‌شوند و
+  «نامشخص» نمایش داده می‌شوند.
+- **شاخص‌ها نمونه تحلیل‌شده را بازتاب می‌دهند** (N ویدیوی اخیر)، نه کل تاریخچه کانال. بازدید ماهانه
+  تخمینی عمداً ویدیوهای قدیمی را نادیده می‌گیرد، پس برای کانال‌های بزرگ یک کف است، نه سقف.
+- **پلی‌لیست‌ها** شناسایی و از مسیر کانال پردازش می‌شوند، اما یک قابلیت درجه‌یک نیستند.
+- **تشخیص شورتز** به بخش `/shorts` به‌همراه معیار پشتیبان مدت (۶۰ ثانیه یا کمتر) تکیه دارد. اگر
+  بخش شورتز در دسترس نباشد، ممکن است یک ویدیوی بلندِ زیر ۶۰ ثانیه اشتباه دسته‌بندی شود.
+- **دریافت جزئیات، یک درخواست برای هر ویدیو است** — تحلیل ۳۰ ویدیو بسته به سرعت اتصال شما حدود
+  ۳۰ تا ۹۰ ثانیه طول می‌کشد.
+- **ویدیوهای دارای محدودیت سنی، خصوصی و ویژه اعضا قابل تحلیل نیستند** — برنامه هرگز وارد حساب نمی‌شود.
+- **هنوز پیگیری تاریخی وجود ندارد.** تحلیل دوباره، مجموعه ویدیوهای ذخیره‌شده را جایگزین می‌کند؛
+  عکس‌های لحظه‌ای شاخص‌ها نگه داشته می‌شوند (۲۰ مورد آخر برای هر رقیب) اما هنوز روی نمودار زمانی
+  نمایش داده نمی‌شوند.

@@ -1,8 +1,8 @@
-"""End-to-end test suite for the YouTube Competitor Analyzer.
+"""مجموعه آزمون سرتاسری برای «تحلیلگر رقبای یوتیوب».
 
-Network access to YouTube is replaced with realistic yt-dlp fixtures so the full
-pipeline (extract -> normalise -> metrics -> SQLite -> API -> export) can be
-verified deterministically.
+دسترسی شبکه به یوتیوب با داده‌های نمونه واقع‌گرایانه yt-dlp جایگزین شده تا کل
+زنجیره (دریافت ← یکسان‌سازی ← شاخص‌ها ← SQLite ← API ← خروجی) به‌صورت قطعی
+آزمون شود.
 """
 from __future__ import annotations
 
@@ -106,16 +106,26 @@ class TitleAnalysisTests(unittest.TestCase):
     def test_detects_expected_patterns(self):
         result = analyze_title("I Survived 24 Hours in the Desert - SHOCKING Results")
         labels = {p["label"] for p in result["patterns"]}
-        self.assertIn("Contains Numbers", labels)
-        self.assertIn("Survival", labels)
-        self.assertIn("Time Constraint", labels)
-        self.assertIn("Capitalised Emphasis", labels)
+        self.assertIn("دارای عدد", labels)
+        self.assertIn("بقا و خطر", labels)
+        self.assertIn("محدودیت زمانی", labels)
+        self.assertIn("تأکید با حروف بزرگ", labels)
         self.assertEqual(result["stats"]["number_count"], 1)
         self.assertFalse(result["stats"]["is_question"])
+
+    def test_detects_patterns_in_persian_titles(self):
+        result = analyze_title("چطور در ۲۴ ساعت ۱۰۰۰ دلار درآوردم؟")
+        labels = {p["label"] for p in result["patterns"]}
+        self.assertIn("پرسشی", labels)
+        self.assertIn("نتیجه‌محور", labels)
+        self.assertTrue(result["stats"]["is_question"])
 
     def test_question_detection(self):
         self.assertTrue(analyze_title("Why does nobody talk about this?")["stats"]["is_question"])
         self.assertTrue(analyze_title("How to cook rice")["stats"]["is_question"])
+        # علامت سؤال فارسی هم باید شناسایی شود.
+        self.assertTrue(analyze_title("چرا هیچ‌کس درباره این حرف نمی‌زند؟")["stats"]["is_question"])
+        self.assertTrue(analyze_title("آیا این روش جواب می‌دهد")["stats"]["is_question"])
 
     def test_empty_title(self):
         result = analyze_title(None)
@@ -123,8 +133,8 @@ class TitleAnalysisTests(unittest.TestCase):
         self.assertEqual(result["patterns"], [])
 
     def test_no_success_claims_in_output(self):
-        note = analyze_title("Best video ever")["note"].lower()
-        self.assertIn("not a claim", note)
+        note = analyze_title("Best video ever")["note"]
+        self.assertIn("ادعایی درباره دلیل عملکرد ویدیو نیستند", note)
 
 
 class MetricsTests(unittest.TestCase):
@@ -200,19 +210,19 @@ class RevenueTests(unittest.TestCase):
         self.assertTrue(result["enabled"])
         self.assertEqual(result["_summary"]["est_monthly_revenue"], 4000.0)
         self.assertEqual(result["metrics"]["est_monthly_revenue"]["quality"], "estimated")
-        self.assertIn("not", result["disclaimer"].lower())
+        self.assertIn("درآمد واقعی", result["disclaimer"])
 
     def test_custom_rpm_and_currency(self):
         settings = {"revenue_mode": True, "global_rpm": 2.0,
                     "currency_code": "EUR", "currency_rate": 0.5}
         result = compute_revenue({"custom_rpm": 10.0},
                                  {"est_channel_monthly_views": 1_000_000}, settings)
-        # 1M/1000 * 10 = 10000 USD -> * 0.5 = 5000 EUR
+        # ۱ میلیون/۱۰۰۰ × ۱۰ = ۱۰۰۰۰ دلار -> × ۰٫۵ = ۵۰۰۰ یورو
         self.assertEqual(result["_summary"]["est_monthly_revenue"], 5000.0)
 
 
 class PipelineTests(unittest.TestCase):
-    """Full extract -> store -> read-back flow against fixtures."""
+    """کل مسیر دریافت -> ذخیره -> خواندن دوباره، روی داده‌های نمونه."""
 
     @classmethod
     def setUpClass(cls):
@@ -239,17 +249,17 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(summary["min_views"], 410_000)
         self.assertEqual(summary["sample_size"], 5)
 
-        # Shorts tab confirmed exactly one Short out of five.
+        # بخش شورتز دقیقاً یک شورتز از پنج ویدیو را تأیید کرد.
         self.assertEqual(summary["shorts_count"], 1)
         self.assertAlmostEqual(summary["shorts_ratio"], 20.0)
 
-        # Deep fetch merged likes/comments in.
+        # دریافت عمیق، پسند و دیدگاه را ادغام کرد.
         by_id = {v["video_id"]: v for v in view["videos"]}
         self.assertEqual(by_id["vidAAAAAAA1"]["like_count"], 96_000)
         self.assertEqual(by_id["vidAAAAAAA1"]["comment_count"], 7_400)
-        # Comments disabled stays None -> UI renders N/A.
+        # دیدگاه بسته، None می‌ماند -> رابط کاربری «نامشخص» نشان می‌دهد.
         self.assertIsNone(by_id["vidAAAAAAA3"]["comment_count"])
-        # views/day is computed for dated videos.
+        # بازدید روزانه برای ویدیوهای دارای تاریخ محاسبه می‌شود.
         self.assertIsNotNone(by_id["vidAAAAAAA1"]["views_per_day"])
 
     def test_reanalysis_is_idempotent(self):
@@ -311,13 +321,13 @@ class PersistenceTests(unittest.TestCase):
                                               repo.get_settings())
 
     def test_rename_and_persist(self):
-        # Re-analyze first: other tests in this class may have deleted the shared row.
+        # اول تحلیل دوباره: ممکن است آزمون‌های دیگر این کلاس سطر مشترک را حذف کرده باشند.
         with mock.patch.object(extractor, "_extract", side_effect=fx.fake_extract):
             cid = analyze_channel_sync("https://www.youtube.com/@testcreator",
                                        repo.get_settings())["competitor_id"]
         self.assertTrue(repo.rename_competitor(cid, "My Main Rival"))
         self.assertEqual(repo.get_competitor(cid)["display_name"], "My Main Rival")
-        # Re-analysis must not clobber the user's chosen name.
+        # تحلیل دوباره نباید نام انتخابی کاربر را از بین ببرد.
         with mock.patch.object(extractor, "_extract", side_effect=fx.fake_extract):
             analyze_channel_sync("https://www.youtube.com/@testcreator", repo.get_settings())
         self.assertEqual(repo.get_competitor(cid)["display_name"], "My Main Rival")
@@ -396,12 +406,12 @@ class ExportTests(unittest.TestCase):
         content = exporter.build_videos_csv([self.cid])
         rows = list(csv.DictReader(io.StringIO(content)))
         self.assertEqual(len(rows), 5)
-        self.assertIn("views", rows[0])
-        self.assertIn("views_per_day", rows[0])
-        # Missing comment count must be the literal N/A, never blank or 0.
-        short_row = [r for r in rows if r["video_id"] == "vidAAAAAAA3"][0]
-        self.assertEqual(short_row["comments"], "N/A")
-        self.assertEqual(short_row["type"], "Short")
+        self.assertIn("بازدید", rows[0])
+        self.assertIn("بازدید روزانه", rows[0])
+        # نبود تعداد دیدگاه باید عیناً «نامشخص» باشد، نه خالی و نه صفر.
+        short_row = [r for r in rows if r["شناسه ویدیو"] == "vidAAAAAAA3"][0]
+        self.assertEqual(short_row["دیدگاه"], "نامشخص")
+        self.assertEqual(short_row["نوع"], "شورتز")
 
     def test_summary_csv(self):
         import csv
@@ -409,18 +419,18 @@ class ExportTests(unittest.TestCase):
         content = exporter.build_summary_csv([self.cid])
         rows = list(csv.DictReader(io.StringIO(content)))
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["subscribers_collected"], "850000")
-        self.assertIn("avg_views_calc", rows[0])
+        self.assertEqual(rows[0]["مشترکان (دریافتی)"], "850000")
+        self.assertIn("میانگین بازدید (محاسبه‌شده)", rows[0])
 
     def test_csv_file_written(self):
         path, name = exporter.export_csv("videos", [self.cid])
         self.assertTrue(Path(path).exists())
         self.assertTrue(name.endswith(".csv"))
-        self.assertIn("video_title", Path(path).read_text(encoding="utf-8-sig"))
+        self.assertIn("عنوان ویدیو", Path(path).read_text(encoding="utf-8-sig"))
 
 
 class APITests(unittest.TestCase):
-    """Exercise the HTTP layer with FastAPI's TestClient."""
+    """آزمودن لایه HTTP با TestClient فریم‌ورک FastAPI."""
 
     @classmethod
     def setUpClass(cls):
@@ -436,7 +446,9 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.client.get("/health").json()["status"], "ok")
         page = self.client.get("/")
         self.assertEqual(page.status_code, 200)
-        self.assertIn("YouTube Competitor Analyzer", page.text)
+        self.assertIn("تحلیلگر رقبای یوتیوب", page.text)
+        self.assertIn('lang="fa"', page.text)
+        self.assertIn('dir="rtl"', page.text)
 
     def test_status_endpoint(self):
         data = self.client.get("/api/status").json()

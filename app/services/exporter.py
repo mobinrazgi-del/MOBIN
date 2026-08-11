@@ -1,8 +1,9 @@
-"""CSV and JSON export.
+"""خروجی گرفتن به شکل CSV و JSON.
 
-JSON keeps the full structure (raw collected fields + calculated metrics +
-provenance) so the file can be handed to another tool for deeper analysis.
-CSV is deliberately flat and human-readable.
+خروجی JSON کل ساختار را نگه می‌دارد (فیلدهای خام دریافتی + شاخص‌های محاسبه‌شده +
+منشأ داده) تا بتوان فایل را برای تحلیل عمیق‌تر به ابزار دیگری داد. خروجی CSV
+عمداً ساده و خوانا برای انسان است و با کدگذاری utf-8-sig نوشته می‌شود تا اکسل
+متن فارسی را درست باز کند.
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from app.services.analyzer import build_competitor_view
 from app.services.revenue import compute_revenue
 from app.utils.formatting import format_duration
 
-_NA = "N/A"
+_NA = "نامشخص"
 
 
 def _stamp() -> str:
@@ -35,7 +36,7 @@ def _slug(text: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# JSON
+# جی‌سون
 # ---------------------------------------------------------------------------
 
 def build_json_payload(competitor_ids: Optional[list[int]] = None) -> dict[str, Any]:
@@ -51,13 +52,13 @@ def build_json_payload(competitor_ids: Optional[list[int]] = None) -> dict[str, 
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "notes": {
             "quality_states": {
-                "collected": "Value came directly from YouTube via yt-dlp",
-                "calculated": "Value derived by this app from collected data",
-                "estimated": "Projection based on user-supplied assumptions (e.g. RPM)",
-                "unavailable": "Not obtainable - shown as N/A, never guessed",
+                "collected": "مقدار مستقیماً از یوتیوب و از طریق yt-dlp گرفته شده",
+                "calculated": "مقدار توسط این برنامه از داده‌های جمع‌آوری‌شده محاسبه شده",
+                "estimated": "برآورد بر پایه فرض‌های واردشده توسط کاربر (مثل RPM)",
+                "unavailable": "قابل دریافت نبود — «نامشخص» نمایش داده می‌شود، هرگز حدس زده نمی‌شود",
             },
-            "disclaimer": "Calculated and estimated values are produced by this tool "
-                          "and are not official YouTube statistics.",
+            "disclaimer": "مقادیر محاسبه‌شده و تخمینی توسط این ابزار تولید شده‌اند "
+                          "و آمار رسمی یوتیوب نیستند.",
         },
         "settings": {
             "max_videos": settings.get("max_videos"),
@@ -138,14 +139,14 @@ def export_json(competitor_ids: Optional[list[int]] = None) -> tuple[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# CSV
+# سی‌اس‌وی
 # ---------------------------------------------------------------------------
 
 _VIDEO_COLUMNS = [
-    "competitor", "channel_name", "video_title", "video_url", "video_id",
-    "upload_date", "duration", "duration_seconds", "views", "likes", "comments",
-    "views_per_day", "like_rate_pct", "comment_rate_pct", "type", "live_status",
-    "data_completeness", "thumbnail_url", "tags",
+    "رقیب", "نام کانال", "عنوان ویدیو", "نشانی ویدیو", "شناسه ویدیو",
+    "تاریخ انتشار", "مدت", "مدت (ثانیه)", "بازدید", "پسند", "دیدگاه",
+    "بازدید روزانه", "نرخ پسند (٪)", "نرخ دیدگاه (٪)", "نوع", "وضعیت پخش زنده",
+    "کامل بودن داده", "نشانی بندانگشتی", "برچسب‌ها",
 ]
 
 
@@ -178,7 +179,7 @@ def build_videos_csv(competitor_ids: Optional[list[int]] = None) -> str:
                 _safe(views), _safe(likes), _safe(comments),
                 _safe(v.get("views_per_day")),
                 _safe(like_rate), _safe(comment_rate),
-                "Short" if v.get("is_short") else "Long-form",
+                "شورتز" if v.get("is_short") else "ویدیوی بلند",
                 _safe(v.get("live_status")),
                 _safe(v.get("detail_level")),
                 _safe(v.get("thumbnail_url")),
@@ -188,14 +189,16 @@ def build_videos_csv(competitor_ids: Optional[list[int]] = None) -> str:
 
 
 _SUMMARY_COLUMNS = [
-    "competitor", "channel_name", "channel_url", "channel_id", "country",
-    "subscribers_collected", "total_views_collected", "total_videos_collected",
-    "videos_analyzed", "avg_views_calc", "median_views_calc", "max_views_calc",
-    "min_views_calc", "avg_views_per_day_calc", "videos_per_month_calc",
-    "days_between_uploads_calc", "avg_duration_seconds_calc", "shorts_share_pct_calc",
-    "like_rate_pct_calc", "comment_rate_pct_calc", "engagement_rate_pct_calc",
-    "views_per_subscriber_calc", "trend_calc", "est_monthly_views_est",
-    "est_monthly_revenue_est", "revenue_currency", "rpm_used", "last_analyzed_at",
+    "رقیب", "نام کانال", "نشانی کانال", "شناسه کانال", "کشور",
+    "مشترکان (دریافتی)", "کل بازدید (دریافتی)", "کل ویدیوها (دریافتی)",
+    "ویدیوهای تحلیل‌شده", "میانگین بازدید (محاسبه‌شده)", "میانه بازدید (محاسبه‌شده)",
+    "بیشترین بازدید (محاسبه‌شده)", "کمترین بازدید (محاسبه‌شده)",
+    "میانگین بازدید روزانه (محاسبه‌شده)", "ویدیو در ماه (محاسبه‌شده)",
+    "فاصله روزهای انتشار (محاسبه‌شده)", "میانگین مدت به ثانیه (محاسبه‌شده)",
+    "سهم شورتز ٪ (محاسبه‌شده)", "نرخ پسند ٪ (محاسبه‌شده)", "نرخ دیدگاه ٪ (محاسبه‌شده)",
+    "نرخ تعامل ٪ (محاسبه‌شده)", "بازدید به ازای مشترک (محاسبه‌شده)",
+    "روند (محاسبه‌شده)", "بازدید ماهانه تخمینی", "درآمد ماهانه تخمینی",
+    "واحد پول", "RPM استفاده‌شده", "آخرین تحلیل",
 ]
 
 
@@ -251,7 +254,7 @@ def export_csv(kind: str = "videos",
         else build_videos_csv(competitor_ids)
     filename = f"yca-{kind}-{_stamp()}.csv"
     path = EXPORT_DIR / filename
-    # utf-8-sig so Excel on Windows opens accented titles correctly.
+    # utf-8-sig تا اکسل ویندوز متن فارسی را درست باز کند.
     path.write_text(content, encoding="utf-8-sig")
     return str(path), filename
 

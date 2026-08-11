@@ -1,9 +1,9 @@
-"""Realistic yt-dlp info-dict fixtures.
+"""داده‌های نمونه واقع‌گرایانه از دیکشنری اطلاعات yt-dlp.
 
-These mirror the exact field names and shapes yt-dlp returns for YouTube
-(``extract_flat`` playlist entries and full video extractions), so the pipeline
-can be exercised end to end without network access. They are used ONLY by the
-test suite - the application itself never reads them.
+این‌ها دقیقاً همان نام فیلدها و ساختارهایی هستند که yt-dlp برای یوتیوب برمی‌گرداند
+(ورودی‌های پلی‌لیست با ``extract_flat`` و دریافت کامل ویدیو)، تا کل زنجیره بدون
+دسترسی شبکه قابل آزمایش باشد. فقط مجموعه آزمون از آن‌ها استفاده می‌کند — خود
+برنامه هرگز آن‌ها را نمی‌خواند.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ def _date(days_ago: int) -> str:
     return time.strftime("%Y%m%d", time.gmtime(_ts(days_ago)))
 
 
-# Full single-video extraction, as returned by `yt-dlp -J <video url>`.
+# دریافت کامل یک ویدیو، همان‌طور که `yt-dlp -J <video url>` برمی‌گرداند.
 FULL_VIDEO = {
     "id": "dQw4w9WgXcQ",
     "title": "Rick Astley - Never Gonna Give You Up (Official Video)",
@@ -53,7 +53,7 @@ FULL_VIDEO = {
     "age_limit": 0,
 }
 
-# A flat channel listing: `yt-dlp -J --flat-playlist <channel>/videos`.
+# فهرست ساده یک کانال: `yt-dlp -J --flat-playlist <channel>/videos`.
 CHANNEL_LISTING = {
     "_type": "playlist",
     "id": "UCtestchannel00000000001",
@@ -115,7 +115,7 @@ SHORTS_LISTING = {
     ],
 }
 
-# Per-video full details keyed by id, as the deep fetch would retrieve them.
+# جزئیات کامل هر ویدیو بر پایه شناسه، همان‌طور که دریافت عمیق آن‌ها را می‌گیرد.
 VIDEO_DETAILS = {
     "vidAAAAAAA1": {
         "id": "vidAAAAAAA1",
@@ -150,7 +150,7 @@ VIDEO_DETAILS = {
         "title": "Why nobody talks about this",
         "description": "",
         "duration": 44, "view_count": 3_100_000, "like_count": 180_000,
-        "comment_count": None,          # comments disabled -> must render N/A
+        "comment_count": None,          # دیدگاه‌ها بسته است -> باید «نامشخص» نمایش داده شود
         "channel": "Test Creator", "channel_id": "UCtestchannel00000000001",
         "channel_follower_count": 850_000,
         "upload_date": _date(6), "timestamp": _ts(6),
@@ -191,7 +191,7 @@ VIDEO_DETAILS = {
 
 
 def fake_extract(url: str, opts: dict, timeout: int = 120):
-    """Stand-in for ``extractor._extract`` used by the tests."""
+    """جایگزین ``extractor._extract`` که آزمون‌ها از آن استفاده می‌کنند."""
     if "/shorts" in url and "watch?v=" not in url:
         return SHORTS_LISTING
     if "/videos" in url or url.rstrip("/").endswith(("@testcreator", "UCtestchannel00000000001")):

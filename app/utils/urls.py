@@ -1,4 +1,4 @@
-"""YouTube URL parsing and normalisation (no network access)."""
+"""تجزیه و یکسان‌سازی نشانی‌های یوتیوب (بدون هیچ دسترسی شبکه‌ای)."""
 from __future__ import annotations
 
 import re
@@ -18,7 +18,7 @@ _CHANNEL_TABS = {"videos", "shorts", "streams", "live", "playlists",
 @dataclass
 class ParsedURL:
     kind: URLKind
-    normalized: str          # canonical URL to hand to yt-dlp
+    normalized: str          # نشانی استاندارد برای تحویل به yt-dlp
     video_id: Optional[str] = None
     channel_id: Optional[str] = None
     handle: Optional[str] = None
@@ -42,7 +42,7 @@ def _clean(raw: str) -> str:
     if not text:
         return ""
     if not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", text):
-        # Bare inputs: "@handle", "youtube.com/...", or a raw video id.
+        # ورودی‌های ساده: «@نام‌کاربری»، «youtube.com/...» یا شناسه خام ویدیو.
         if text.startswith("@") or _VIDEO_ID_RE.match(text) or _CHANNEL_ID_RE.match(text):
             return text
         text = "https://" + text
@@ -50,16 +50,16 @@ def _clean(raw: str) -> str:
 
 
 def parse_youtube_url(raw: str) -> ParsedURL:
-    """Classify a user-pasted string as a channel, video or playlist URL.
+    """تشخیص اینکه متن واردشده کاربر، نشانی کانال است یا ویدیو یا پلی‌لیست.
 
-    Accepts full URLs, short links, bare handles (``@name``), bare video ids and
-    bare channel ids. Unknown input returns ``URLKind.UNKNOWN``.
+    نشانی کامل، لینک کوتاه، نام کاربری ساده (``@name``)، شناسه خام ویدیو و شناسه
+    خام کانال را می‌پذیرد. ورودی ناشناخته ``URLKind.UNKNOWN`` برمی‌گرداند.
     """
     text = _clean(raw)
     if not text:
         return ParsedURL(URLKind.UNKNOWN, "", raw=raw)
 
-    # --- bare forms -------------------------------------------------------
+    # --- شکل‌های ساده ------------------------------------------------------
     if text.startswith("@") and "/" not in text:
         handle = text.split("?")[0]
         return ParsedURL(URLKind.CHANNEL, f"https://www.youtube.com/{handle}",
@@ -90,14 +90,14 @@ def parse_youtube_url(raw: str) -> ParsedURL:
                              video_id=parts[0], raw=raw)
         return ParsedURL(URLKind.UNKNOWN, text, raw=raw)
 
-    # --- playlist ---------------------------------------------------------
+    # --- پلی‌لیست ----------------------------------------------------------
     list_id = (query.get("list") or [None])[0]
     if parts and parts[0] == "playlist" and list_id:
         return ParsedURL(URLKind.PLAYLIST,
                          f"https://www.youtube.com/playlist?list={list_id}",
                          playlist_id=list_id, raw=raw)
 
-    # --- watch / shorts / live / embed -> video --------------------------
+    # --- watch / shorts / live / embed -> ویدیو ---------------------------
     if parts and parts[0] == "watch":
         vid = (query.get("v") or [None])[0]
         if vid and _VIDEO_ID_RE.match(vid):
@@ -109,7 +109,7 @@ def parse_youtube_url(raw: str) -> ParsedURL:
             return ParsedURL(URLKind.VIDEO, f"https://www.youtube.com/watch?v={vid}",
                              video_id=vid, raw=raw)
 
-    # --- channel forms ----------------------------------------------------
+    # --- شکل‌های کانال -----------------------------------------------------
     if parts:
         head = parts[0]
         if head.startswith("@"):
@@ -131,7 +131,7 @@ def parse_youtube_url(raw: str) -> ParsedURL:
 
 
 def channel_tab_url(channel_url: str, tab: str) -> str:
-    """Build a channel tab URL such as ``.../videos`` or ``.../shorts``."""
+    """ساخت نشانی یک بخش کانال، مثل ``.../videos`` یا ``.../shorts``."""
     base = channel_url.rstrip("/")
     for suffix in _CHANNEL_TABS:
         if base.endswith("/" + suffix):
@@ -145,5 +145,5 @@ def video_url(video_id: str) -> str:
 
 
 def thumbnail_url(video_id: str) -> str:
-    """Deterministic thumbnail URL (YouTube serves these for every public video)."""
+    """نشانی قطعی تصویر بندانگشتی (یوتیوب این را برای هر ویدیوی عمومی ارائه می‌دهد)."""
     return f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"

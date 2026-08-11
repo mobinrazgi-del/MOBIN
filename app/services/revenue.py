@@ -1,8 +1,8 @@
-"""Estimated revenue modelling.
+"""مدل‌سازی درآمد تخمینی.
 
-Everything produced here is an ESTIMATE derived from a user-supplied RPM. It is
-never presented as official YouTube revenue data, and no live exchange rate is
-fetched - the conversion factor is whatever the user typed in Settings.
+هر چیزی که اینجا تولید می‌شود یک «تخمین» بر پایه RPM واردشده توسط کاربر است.
+هرگز به‌عنوان داده رسمی درآمد یوتیوب ارائه نمی‌شود و هیچ نرخ ارز زنده‌ای دریافت
+نمی‌گردد — ضریب تبدیل همان چیزی است که کاربر در تنظیمات وارد کرده است.
 """
 from __future__ import annotations
 
@@ -10,9 +10,8 @@ from typing import Any, Optional
 
 from app.models.schemas import Metric, estimated, unavailable
 
-DISCLAIMER = ("Estimated revenue based on the RPM you entered. This is a rough "
-              "projection from public view counts - not YouTube data and not "
-              "actual earnings.")
+DISCLAIMER = ("درآمد تخمینی بر پایه RPM وارد‌شده توسط شماست. این فقط یک برآورد "
+              "تقریبی از روی بازدیدهای عمومی است — نه داده یوتیوب و نه درآمد واقعی.")
 
 
 def effective_rpm(competitor: dict[str, Any], settings: dict[str, Any]) -> float:
@@ -29,7 +28,7 @@ def effective_rpm(competitor: dict[str, Any], settings: dict[str, Any]) -> float
 
 
 def convert(amount_usd: Optional[float], settings: dict[str, Any]) -> Optional[float]:
-    """Apply the user's manual currency rate. Rate 1.0 keeps USD."""
+    """اعمال نرخ تبدیل دستی کاربر. نرخ ۱٫۰ یعنی همان دلار باقی می‌ماند."""
     if amount_usd is None:
         return None
     try:
@@ -41,11 +40,11 @@ def convert(amount_usd: Optional[float], settings: dict[str, Any]) -> Optional[f
 
 def compute_revenue(competitor: dict[str, Any], metrics_summary: dict[str, Any],
                     settings: dict[str, Any]) -> dict[str, Any]:
-    """Estimate monthly revenue from the analyzed sample.
+    """تخمین درآمد ماهانه از روی نمونه تحلیل‌شده.
 
-    Monthly views are approximated as the sum of per-video views/day across the
-    analyzed sample x 30.44 days. That deliberately ignores the back catalogue,
-    so for large channels it is a floor, not a ceiling.
+    بازدید ماهانه تقریباً برابر است با مجموع بازدید روزانه ویدیوهای نمونه ضربدر
+    ۳۰٫۴۴ روز. این محاسبه عمداً ویدیوهای قدیمی کانال را نادیده می‌گیرد، پس برای
+    کانال‌های بزرگ یک کف است، نه سقف.
     """
     rpm = effective_rpm(competitor, settings)
     currency = settings.get("currency_code", "USD")
@@ -61,37 +60,37 @@ def compute_revenue(competitor: dict[str, Any], metrics_summary: dict[str, Any],
     if monthly_views:
         monthly_usd = monthly_views / 1000.0 * rpm
         metrics["est_monthly_views"] = estimated(
-            "est_monthly_views", "Est. monthly views", round(monthly_views, 0),
-            note="Sum of views/day across analyzed videos x 30.44")
+            "est_monthly_views", "بازدید ماهانه تخمینی", round(monthly_views, 0),
+            note="مجموع بازدید روزانه ویدیوهای تحلیل‌شده × ۳۰٫۴۴")
         metrics["est_monthly_revenue"] = estimated(
-            "est_monthly_revenue", "Est. monthly revenue",
+            "est_monthly_revenue", "درآمد ماهانه تخمینی",
             round(convert(monthly_usd, settings) or 0, 2), currency,
-            note=f"Monthly views / 1000 x RPM {rpm}")
+            note=f"بازدید ماهانه ÷ ۱۰۰۰ × RPM {rpm}")
         metrics["est_annual_revenue"] = estimated(
-            "est_annual_revenue", "Est. annual revenue",
+            "est_annual_revenue", "درآمد سالانه تخمینی",
             round(convert(monthly_usd * 12, settings) or 0, 2), currency,
-            note="Monthly estimate x 12 - highly speculative")
+            note="برآورد ماهانه × ۱۲ — بسیار تقریبی")
         if videos_per_month:
             metrics["est_revenue_per_video"] = estimated(
-                "est_revenue_per_video", "Est. revenue per video",
+                "est_revenue_per_video", "درآمد تخمینی هر ویدیو",
                 round(convert(monthly_usd / videos_per_month, settings) or 0, 2), currency,
-                note="Monthly estimate / videos per month")
+                note="برآورد ماهانه ÷ تعداد ویدیو در ماه")
         avg_views = metrics_summary.get("avg_views")
         if avg_views:
             metrics["est_revenue_per_video_avg"] = estimated(
-                "est_revenue_per_video_avg", "Est. revenue per average video",
+                "est_revenue_per_video_avg", "درآمد تخمینی ویدیوی متوسط",
                 round(convert(avg_views / 1000.0 * rpm, settings) or 0, 2), currency,
-                note="Average views / 1000 x RPM (lifetime per video)")
+                note="میانگین بازدید ÷ ۱۰۰۰ × RPM (کل عمر هر ویدیو)")
             subs = metrics_summary.get("subscriber_count")
             if subs:
                 metrics["revenue_efficiency"] = estimated(
-                    "revenue_efficiency", "Est. revenue per 1k subscribers",
+                    "revenue_efficiency", "درآمد تخمینی به ازای هر ۱۰۰۰ مشترک",
                     round((convert(monthly_usd, settings) or 0) / (subs / 1000.0), 2),
-                    currency, note="Monthly estimate per 1,000 subscribers")
+                    currency, note="برآورد ماهانه به ازای هر ۱۰۰۰ مشترک")
     else:
         metrics["est_monthly_revenue"] = unavailable(
-            "est_monthly_revenue", "Est. monthly revenue",
-            "Not enough dated videos with view counts to project monthly views")
+            "est_monthly_revenue", "درآمد ماهانه تخمینی",
+            "ویدیوی تاریخ‌دار با آمار بازدید برای برآورد بازدید ماهانه کافی نیست")
 
     return {
         "enabled": True,

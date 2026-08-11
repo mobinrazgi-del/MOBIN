@@ -1,8 +1,8 @@
-"""Competitor comparison and leaderboard construction.
+"""ساخت مقایسه رقبا و جدول رتبه‌بندی.
 
-Purely evidence-based: every row is built from stored metrics, and competitors
-lacking a metric are excluded from that metric's ranking rather than defaulted
-to zero.
+کاملاً مبتنی بر شواهد: هر سطر از شاخص‌های ذخیره‌شده ساخته می‌شود و رقیبی که یک
+شاخص را ندارد، به‌جای اینکه صفر در نظر گرفته شود، از رتبه‌بندی همان شاخص کنار
+گذاشته می‌شود.
 """
 from __future__ import annotations
 
@@ -11,22 +11,22 @@ from typing import Any, Optional
 from app.database import repository as repo
 from app.services.revenue import compute_revenue
 
-# key -> (label, higher_is_better, unit)
+# کلید -> (برچسب، بیشتر بهتر است؟، واحد)
 LEADERBOARD_METRICS: dict[str, tuple[str, bool, str]] = {
-    "subscriber_count": ("Subscribers", True, ""),
-    "total_views": ("Total channel views", True, ""),
-    "avg_views": ("Average views", True, ""),
-    "median_views": ("Median views", True, ""),
-    "max_views": ("Best video", True, ""),
-    "avg_views_per_day": ("Average views/day", True, ""),
-    "videos_per_month": ("Videos per month", True, ""),
-    "upload_frequency_days": ("Days between uploads", False, "days"),
-    "avg_duration": ("Average duration", True, "s"),
-    "shorts_ratio": ("Shorts share", True, "%"),
-    "engagement_rate": ("Engagement rate", True, "%"),
-    "like_rate": ("Like rate", True, "%"),
-    "views_per_subscriber": ("Views per subscriber", True, ""),
-    "est_monthly_revenue": ("Est. monthly revenue", True, "$"),
+    "subscriber_count": ("مشترکان", True, ""),
+    "total_views": ("کل بازدید کانال", True, ""),
+    "avg_views": ("میانگین بازدید", True, ""),
+    "median_views": ("میانه بازدید", True, ""),
+    "max_views": ("بهترین ویدیو", True, ""),
+    "avg_views_per_day": ("میانگین بازدید روزانه", True, ""),
+    "videos_per_month": ("ویدیو در ماه", True, ""),
+    "upload_frequency_days": ("فاصله روزهای انتشار", False, "days"),
+    "avg_duration": ("میانگین مدت", True, "s"),
+    "shorts_ratio": ("سهم شورتز", True, "%"),
+    "engagement_rate": ("نرخ تعامل", True, "%"),
+    "like_rate": ("نرخ پسند", True, "%"),
+    "views_per_subscriber": ("بازدید به ازای هر مشترک", True, ""),
+    "est_monthly_revenue": ("درآمد ماهانه تخمینی", True, "$"),
 }
 
 
@@ -36,7 +36,7 @@ def _competitor_row(summary: dict[str, Any], settings: dict[str, Any]) -> dict[s
     msum = dict(metrics.get("_summary", {}))
     revenue = compute_revenue(full, msum, settings)
     msum.update(revenue.get("_summary", {}))
-    # Channel-level collected values take priority over sample-derived ones.
+    # مقادیر دریافتی سطح کانال بر مقادیر محاسبه‌شده از نمونه اولویت دارند.
     msum["subscriber_count"] = summary.get("subscriber_count")
     msum["total_views"] = summary.get("total_views")
     msum["video_count"] = summary.get("video_count")
@@ -68,7 +68,7 @@ def build_comparison(competitor_ids: list[int]) -> dict[str, Any]:
     rows = [_competitor_row(all_competitors[cid], settings)
             for cid in competitor_ids if cid in all_competitors]
 
-    # Best value per metric (only among competitors that actually have it).
+    # بهترین مقدار هر شاخص (فقط میان رقبایی که واقعاً آن را دارند).
     best: dict[str, Any] = {}
     for key, (label, higher, unit) in LEADERBOARD_METRICS.items():
         candidates = [(r["id"], r["metrics"].get(key)) for r in rows
@@ -135,6 +135,6 @@ def build_leaderboard(sort_key: str = "avg_views",
         },
         "revenue_mode": bool(settings.get("revenue_mode")),
         "currency": settings.get("currency_code", "USD"),
-        "note": "Each metric is ranked independently. Competitors missing a metric are "
-                "listed last for that metric rather than counted as zero.",
+        "note": "هر شاخص جداگانه رتبه‌بندی می‌شود. رقیبی که یک شاخص را ندارد در انتهای "
+                "همان شاخص می‌آید و صفر در نظر گرفته نمی‌شود.",
     }

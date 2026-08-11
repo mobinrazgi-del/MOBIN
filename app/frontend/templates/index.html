@@ -1,61 +1,60 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="fa" dir="rtl" data-theme="dark">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>{{ app_name }}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="stylesheet" href="/static/css/app.css?v={{ app_version }}" />
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#128200;</text></svg>" />
 </head>
 <body>
 <div class="app-shell">
 
-  <!-- ================= SIDEBAR ================= -->
+  <!-- ================= نوار کناری ================= -->
   <aside class="sidebar">
     <div class="brand">
-      <div class="brand-mark">YA</div>
+      <div class="brand-mark">تر</div>
       <div class="brand-text">
-        <div class="brand-title">YouTube Competitor</div>
-        <div class="brand-sub">Analyzer</div>
+        <div class="brand-title">تحلیلگر رقبای</div>
+        <div class="brand-sub">یوتیوب</div>
       </div>
     </div>
 
     <nav class="nav" id="nav">
       <button class="nav-item active" data-route="dashboard">
-        <span class="nav-icon">◧</span><span>Dashboard</span>
+        <span class="nav-icon">◧</span><span>داشبورد</span>
       </button>
       <button class="nav-item" data-route="add">
-        <span class="nav-icon">＋</span><span>Add Competitor</span>
+        <span class="nav-icon">＋</span><span>افزودن رقیب</span>
       </button>
       <button class="nav-item" data-route="competitors">
-        <span class="nav-icon">☰</span><span>Competitors</span>
-        <span class="nav-badge" id="navCompetitorCount">0</span>
+        <span class="nav-icon">☰</span><span>رقبا</span>
+        <span class="nav-badge" id="navCompetitorCount">۰</span>
       </button>
       <button class="nav-item" data-route="compare">
-        <span class="nav-icon">⇄</span><span>Compare</span>
+        <span class="nav-icon">⇄</span><span>مقایسه</span>
       </button>
       <button class="nav-item" data-route="leaderboard">
-        <span class="nav-icon">▲</span><span>Leaderboard</span>
+        <span class="nav-icon">▲</span><span>جدول رتبه‌بندی</span>
       </button>
       <button class="nav-item" data-route="export">
-        <span class="nav-icon">⤓</span><span>Export</span>
+        <span class="nav-icon">⤓</span><span>خروجی گرفتن</span>
       </button>
       <button class="nav-item" data-route="settings">
-        <span class="nav-icon">⚙</span><span>Settings</span>
+        <span class="nav-icon">⚙</span><span>تنظیمات</span>
       </button>
     </nav>
 
     <div class="sidebar-footer">
       <button class="status-chip" id="statusChip" data-route="settings">
         <span class="status-dot" id="statusDot"></span>
-        <span class="status-text" id="statusText">Checking system…</span>
+        <span class="status-text" id="statusText">در حال بررسی سیستم…</span>
       </button>
-      <div class="version-line">v{{ app_version }} · Local only</div>
+      <div class="version-line">نسخه {{ app_version }} · فقط محلی</div>
     </div>
   </aside>
 
-  <!-- ================= MAIN ================= -->
+  <!-- ================= بخش اصلی ================= -->
   <main class="main">
     <header class="topbar">
       <div class="topbar-titles">
@@ -64,35 +63,35 @@
       </div>
       <div class="topbar-actions">
         <div class="quick-add">
-          <input type="text" id="quickUrl" class="quick-input"
-                 placeholder="Paste YouTube channel or video URL…"
+          <input type="text" id="quickUrl" class="quick-input" dir="ltr"
+                 placeholder="نشانی کانال یا ویدیوی یوتیوب را اینجا بچسبانید…"
                  autocomplete="off" spellcheck="false" />
           <span class="quick-kind" id="quickKind"></span>
-          <button class="btn btn-primary" id="quickAnalyze">Analyze</button>
+          <button class="btn btn-primary" id="quickAnalyze">تحلیل کن</button>
         </div>
       </div>
     </header>
 
-    <div class="content" id="content"><!-- views render here --></div>
+    <div class="content" id="content"><!-- صفحه‌ها اینجا رندر می‌شوند --></div>
 
     <footer class="app-footer">
-      <span>All data extracted locally with yt-dlp · nothing leaves this computer</span>
+      <span>همه داده‌ها به‌صورت محلی با yt-dlp دریافت می‌شوند · هیچ چیزی از این رایانه خارج نمی‌شود</span>
       <span class="legend">
-        <span class="q-pill q-collected">collected</span>
-        <span class="q-pill q-calculated">calculated</span>
-        <span class="q-pill q-estimated">estimated</span>
-        <span class="q-pill q-unavailable">N/A</span>
+        <span class="q-pill q-collected">دریافتی</span>
+        <span class="q-pill q-calculated">محاسبه‌شده</span>
+        <span class="q-pill q-estimated">تخمینی</span>
+        <span class="q-pill q-unavailable">نامشخص</span>
       </span>
     </footer>
   </main>
 </div>
 
-<!-- ================= OVERLAYS ================= -->
+<!-- ================= لایه‌های رویی ================= -->
 <div class="modal-backdrop" id="modalBackdrop" hidden>
   <div class="modal" id="modal" role="dialog" aria-modal="true">
     <div class="modal-head">
-      <h3 id="modalTitle">Title</h3>
-      <button class="icon-btn" id="modalClose" aria-label="Close">✕</button>
+      <h3 id="modalTitle">عنوان</h3>
+      <button class="icon-btn" id="modalClose" aria-label="بستن">✕</button>
     </div>
     <div class="modal-body" id="modalBody"></div>
     <div class="modal-foot" id="modalFoot"></div>

@@ -1,5 +1,5 @@
-/* Dependency-free SVG charts. Every chart is rendered from real stored data;
-   when data is missing the chart renders an explicit "no data" state. */
+/* نمودارهای SVG بدون هیچ کتابخانه بیرونی. هر نمودار از داده واقعی ذخیره‌شده
+   ساخته می‌شود؛ نبود داده صراحتاً با پیام «داده کافی نیست» نشان داده می‌شود. */
 (function (global) {
   'use strict';
 
@@ -9,7 +9,7 @@
 
   function noData(message) {
     return `<div class="empty" style="padding:32px"><div class="empty-icon">◔</div>
-      <p>${esc(message || 'Not enough data to draw this chart.')}</p></div>`;
+      <p>${esc(message || 'داده کافی برای رسم این نمودار وجود ندارد.')}</p></div>`;
   }
 
   function niceMax(value) {
@@ -20,7 +20,7 @@
     return step * magnitude;
   }
 
-  /** Horizontal bar chart: [{label, value, color?}] */
+  /** نمودار میله‌ای افقی: [{label, value, color?}] */
   function barChart(items, options) {
     const opts = options || {};
     const valid = (items || []).filter((d) => typeof d.value === 'number' && isFinite(d.value));
@@ -39,7 +39,7 @@
     }).join('')}</div>`;
   }
 
-  /** Grouped vertical columns: series = [{name,color,values:[]}], labels = [] */
+  /** ستون‌های عمودی گروهی: series = [{name,color,values:[]}], labels = [] */
   function groupedColumns(labels, series, options) {
     const opts = options || {};
     const usable = (series || []).filter((s) => s.values.some((v) => typeof v === 'number'));
@@ -90,12 +90,12 @@
     </svg>${usable.length > 1 ? `<div class="chart-legend">${legend}</div>` : ''}`;
   }
 
-  /** Scatter of views over time: points = [{x: epochMs, y: views, label}] */
+  /** نمودار پراکندگی بازدید در طول زمان: points = [{x: epochMs, y: views, label}] */
   function scatterChart(points, options) {
     const opts = options || {};
     const valid = (points || []).filter(
       (p) => typeof p.x === 'number' && typeof p.y === 'number' && isFinite(p.y));
-    if (valid.length < 2) return noData(opts.emptyMessage || 'Needs at least 2 dated videos with view counts.');
+    if (valid.length < 2) return noData(opts.emptyMessage || 'حداقل ۲ ویدیوی تاریخ‌دار با آمار بازدید لازم است.');
 
     const W = 720, H = 250, padL = 56, padR = 16, padT = 16, padB = 34;
     const plotW = W - padL - padR, plotH = H - padT - padB;
@@ -118,11 +118,11 @@
       const color = p.color || PALETTE[0];
       return `<circle cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="4.5"
         fill="${color}" opacity=".78" stroke="${color}" stroke-width="1">
-        <title>${esc(p.label || '')}\n${esc(Fmt.num(p.y))} views · ${esc(new Date(p.x).toLocaleDateString())}</title>
+        <title>${esc(p.label || '')}\n${esc(Fmt.num(p.y))} بازدید · ${esc(new Date(p.x).toLocaleDateString(Fmt.LOCALE))}</title>
       </circle>`;
     }).join('');
 
-    // Least-squares trend line over the plotted points.
+    // خط روند کمترین مربعات روی نقاط رسم‌شده.
     let trend = '';
     const n = valid.length;
     const meanX = xs.reduce((a, b) => a + b, 0) / n;
@@ -138,7 +138,7 @@
         stroke="#8b6dff" stroke-width="1.5" stroke-dasharray="5 4" opacity=".65"/>`;
     }
 
-    const dateLabel = (t) => new Date(t).toLocaleDateString(undefined, { month: 'short', year: '2-digit' });
+    const dateLabel = (t) => new Date(t).toLocaleDateString(Fmt.LOCALE, { month: 'short', year: '2-digit' });
     return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
       ${grid}
       <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}"
@@ -149,14 +149,14 @@
         fill="#6c7791">${esc(dateLabel(maxX))}</text>
     </svg>
     <div class="chart-legend"><span><span class="legend-swatch" style="background:#8b6dff"></span>
-      Least-squares trend across plotted videos</span></div>`;
+      خط روند (کمترین مربعات) روی ویدیوهای رسم‌شده</span></div>`;
   }
 
-  /** Distribution histogram of view counts. */
+  /** هیستوگرام توزیع تعداد بازدید. */
   function histogram(values, options) {
     const opts = options || {};
     const valid = (values || []).filter((v) => typeof v === 'number' && isFinite(v));
-    if (valid.length < 3) return noData(opts.emptyMessage || 'Needs at least 3 videos with view counts.');
+    if (valid.length < 3) return noData(opts.emptyMessage || 'حداقل ۳ ویدیو با آمار بازدید لازم است.');
 
     const buckets = Math.min(8, Math.max(4, Math.ceil(Math.sqrt(valid.length))));
     const min = Math.min(...valid), max = Math.max(...valid);
@@ -167,11 +167,11 @@
       counts[idx] += 1;
     });
     const labels = counts.map((_, i) => `${Fmt.compact(min + i * width)}`);
-    return groupedColumns(labels, [{ name: 'Videos', color: PALETTE[0], values: counts }],
-      { format: (v) => String(v) });
+    return groupedColumns(labels, [{ name: 'ویدیوها', color: PALETTE[0], values: counts }],
+      { format: (v) => Fmt.faDigits(v) });
   }
 
-  /** Stacked shorts vs long-form bar per competitor. */
+  /** میله انباشته شورتز در برابر ویدیوی بلند برای هر رقیب. */
   function stackedRatio(items, options) {
     const valid = (items || []).filter((d) => typeof d.shorts === 'number' && typeof d.long === 'number'
       && (d.shorts + d.long) > 0);
@@ -183,16 +183,16 @@
         <div class="bar-name">${esc(d.label)}</div>
         <div class="bar-track" style="display:flex">
           <div style="width:${sPct}%;background:linear-gradient(90deg,#f5b544,#f5b544bb)"
-            title="Shorts: ${d.shorts}"></div>
+            title="شورتز: ${Fmt.faDigits(d.shorts)}"></div>
           <div style="width:${100 - sPct}%;background:linear-gradient(90deg,#6d8cff,#6d8cffbb)"
-            title="Long-form: ${d.long}"></div>
+            title="ویدیوی بلند: ${Fmt.faDigits(d.long)}"></div>
         </div>
-        <div class="bar-value">${sPct.toFixed(0)}% / ${(100 - sPct).toFixed(0)}%</div>
+        <div class="bar-value">${Fmt.faDigits(sPct.toFixed(0))}٪ / ${Fmt.faDigits((100 - sPct).toFixed(0))}٪</div>
       </div>`;
     }).join('')}</div>
     <div class="chart-legend">
-      <span><span class="legend-swatch" style="background:#f5b544"></span>Shorts</span>
-      <span><span class="legend-swatch" style="background:#6d8cff"></span>Long-form</span>
+      <span><span class="legend-swatch" style="background:#f5b544"></span>شورتز</span>
+      <span><span class="legend-swatch" style="background:#6d8cff"></span>ویدیوی بلند</span>
     </div>`;
   }
 

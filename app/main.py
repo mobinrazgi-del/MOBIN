@@ -1,7 +1,7 @@
-"""FastAPI application entry point.
+"""نقطه ورود برنامه FastAPI.
 
-Serves the single-page dashboard plus the local JSON API. Binds to localhost by
-default; nothing is sent anywhere off this machine.
+داشبورد تک‌صفحه‌ای و همچنین API محلی JSON را ارائه می‌دهد. به‌صورت پیش‌فرض فقط
+روی localhost گوش می‌دهد؛ هیچ چیزی به بیرون از این رایانه فرستاده نمی‌شود.
 """
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ def health() -> dict[str, str]:
 
 @app.exception_handler(StarletteHTTPException)
 async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
-    """Return API errors in the shape the frontend understands."""
+    """بازگرداندن خطاهای API در قالبی که رابط کاربری می‌فهمد."""
     if request.url.path.startswith("/api"):
         return JSONResponse(
             status_code=exc.status_code,
@@ -77,19 +77,19 @@ async def validation_error(request: Request, exc: RequestValidationError) -> JSO
     return JSONResponse(
         status_code=422,
         content={"error": {"code": "invalid_request",
-                           "message": "The request was not understood.",
+                           "message": "درخواست ارسالی قابل فهم نبود.",
                            "hint": "", "technical": str(exc.errors())[:1000]}},
     )
 
 
 @app.exception_handler(Exception)
 async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
-    log.exception("Unhandled error on %s", request.url.path)
+    log.exception("خطای مدیریت‌نشده در %s", request.url.path)
     return JSONResponse(
         status_code=500,
         content={"error": {"code": "internal_error",
-                           "message": "Something went wrong inside the application.",
-                           "hint": "Check the console window for details.",
+                           "message": "خطایی داخل برنامه رخ داد.",
+                           "hint": "برای جزئیات، پنجره کنسول را بررسی کنید.",
                            "technical": f"{type(exc).__name__}: {exc}"}},
     )
 
@@ -99,7 +99,7 @@ def _open_browser(url: str, delay: float = 1.5) -> None:
 
 
 def run() -> None:
-    """Launch the local server (used by run.bat / `python -m app.main`)."""
+    """اجرای سرور محلی (توسط run.bat یا `python -m app.main` استفاده می‌شود)."""
     import uvicorn
     url = f"http://{'localhost' if HOST in {'0.0.0.0', '127.0.0.1'} else HOST}:{PORT}"
     if "--no-browser" not in sys.argv:
@@ -109,9 +109,9 @@ def run() -> None:
         f"  {APP_NAME}  v{APP_VERSION}\n"
         f"  {APP_SUBTITLE}\n"
         + "=" * 62 + "\n"
-        f"  Open in your browser:  {url}\n"
-        "  Keep this window open while you use the app.\n"
-        "  Press Ctrl+C to stop.\n"
+        f"  در مرورگر باز کنید:  {url}\n"
+        "  تا وقتی از برنامه استفاده می‌کنید این پنجره را باز نگه دارید.\n"
+        "  برای توقف Ctrl+C را بزنید.\n"
         + "=" * 62 + "\n"
     )
     print(banner, flush=True)

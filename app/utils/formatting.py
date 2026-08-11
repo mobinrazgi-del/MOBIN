@@ -1,4 +1,4 @@
-"""Small pure helpers for parsing/normalising values coming out of yt-dlp."""
+"""توابع کمکی کوچک و خالص برای تجزیه و یکسان‌سازی مقادیر خروجی yt-dlp."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -6,7 +6,7 @@ from typing import Any, Optional
 
 
 def to_int(value: Any) -> Optional[int]:
-    """Best-effort int conversion; returns None instead of raising."""
+    """تبدیل به عدد صحیح تا حد امکان؛ به‌جای خطا مقدار None برمی‌گرداند."""
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, int):
@@ -34,10 +34,10 @@ def to_float(value: Any) -> Optional[float]:
 
 
 def parse_upload_date(info: dict[str, Any]) -> tuple[Optional[str], Optional[int]]:
-    """Return ``(iso_date, epoch_seconds)`` from a yt-dlp info dict.
+    """زوج ``(تاریخ ایزو، ثانیه‌های epoch)`` را از دیکشنری اطلاعات yt-dlp برمی‌گرداند.
 
-    yt-dlp exposes ``upload_date`` as ``YYYYMMDD`` and sometimes ``timestamp``
-    or ``release_timestamp``. Either may be missing.
+    ابزار yt-dlp مقدار ``upload_date`` را به شکل ``YYYYMMDD`` و گاهی ``timestamp``
+    یا ``release_timestamp`` ارائه می‌دهد. هرکدام ممکن است موجود نباشند.
     """
     ts = to_int(info.get("timestamp")) or to_int(info.get("release_timestamp"))
     raw_date = info.get("upload_date") or info.get("release_date")
@@ -55,7 +55,7 @@ def parse_upload_date(info: dict[str, Any]) -> tuple[Optional[str], Optional[int
 
 
 def days_since(timestamp: Optional[int], iso_date: Optional[str] = None) -> Optional[float]:
-    """Whole days elapsed since upload (minimum 1 to avoid divide-by-zero)."""
+    """تعداد روزهای کامل گذشته از انتشار (کمینه ۱ تا تقسیم بر صفر رخ ندهد)."""
     ts = timestamp
     if ts is None and iso_date:
         try:
@@ -71,7 +71,7 @@ def days_since(timestamp: Optional[int], iso_date: Optional[str] = None) -> Opti
 
 
 def best_thumbnail(info: dict[str, Any]) -> Optional[str]:
-    """Pick the highest-resolution thumbnail yt-dlp reported."""
+    """انتخاب باکیفیت‌ترین تصویر بندانگشتی گزارش‌شده توسط yt-dlp."""
     thumb = info.get("thumbnail")
     thumbs = info.get("thumbnails")
     if isinstance(thumbs, list) and thumbs:
@@ -90,7 +90,7 @@ def best_thumbnail(info: dict[str, Any]) -> Optional[str]:
 
 def format_duration(seconds: Optional[float]) -> str:
     if seconds is None:
-        return "N/A"
+        return "نامشخص"
     seconds = int(seconds)
     h, rem = divmod(seconds, 3600)
     m, s = divmod(rem, 60)

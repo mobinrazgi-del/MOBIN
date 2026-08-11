@@ -1,17 +1,18 @@
 @echo off
+chcp 65001 >nul
 setlocal EnableDelayedExpansion
-title YouTube Competitor Analyzer
+title تحلیلگر رقبای یوتیوب
 cd /d "%~dp0"
 
 echo.
 echo  ==============================================================
-echo    YouTube Competitor Analyzer
-echo    Local research dashboard for YouTube channels and videos
+echo    تحلیلگر رقبای یوتیوب
+echo    داشبورد تحلیل محلی کانال‌ها و ویدیوهای یوتیوب
 echo  ==============================================================
 echo.
 
 REM ---------------------------------------------------------------
-REM 1. Locate Python
+REM ۱. پیدا کردن پایتون
 REM ---------------------------------------------------------------
 set "PYCMD="
 where py >nul 2>&1 && set "PYCMD=py -3"
@@ -19,65 +20,65 @@ if not defined PYCMD (
     where python >nul 2>&1 && set "PYCMD=python"
 )
 if not defined PYCMD (
-    echo  [X] Python was not found on this computer.
+    echo  [X] پایتون روی این رایانه پیدا نشد.
     echo.
-    echo      Install Python 3.10 or newer from https://www.python.org/downloads/
-    echo      During installation tick "Add Python to PATH".
+    echo      پایتون ۳٫۱۰ یا بالاتر را از https://www.python.org/downloads/ نصب کنید.
+    echo      هنگام نصب حتماً گزینه "Add Python to PATH" را تیک بزنید.
     echo.
     pause
     exit /b 1
 )
-echo  [1/4] Python found.
+echo  [۱/۴] پایتون پیدا شد.
 
 REM ---------------------------------------------------------------
-REM 2. Create the local virtual environment on first run
+REM ۲. ساخت محیط مجازی محلی در اولین اجرا
 REM ---------------------------------------------------------------
 if not exist ".venv\Scripts\python.exe" (
-    echo  [2/4] First run - creating a local Python environment...
+    echo  [۲/۴] اولین اجرا - در حال ساخت محیط پایتون محلی...
     %PYCMD% -m venv .venv
     if errorlevel 1 (
-        echo  [X] Could not create the virtual environment.
+        echo  [X] ساخت محیط مجازی ممکن نشد.
         pause
         exit /b 1
     )
     set "FRESH=1"
 ) else (
-    echo  [2/4] Local environment ready.
+    echo  [۲/۴] محیط محلی آماده است.
 )
 
 set "VPY=.venv\Scripts\python.exe"
 
 REM ---------------------------------------------------------------
-REM 3. Install / verify dependencies
+REM ۳. نصب / بررسی بسته‌های موردنیاز
 REM ---------------------------------------------------------------
 "%VPY%" -c "import fastapi, uvicorn, jinja2, yt_dlp" >nul 2>&1
 if errorlevel 1 (
-    echo  [3/4] Installing required packages - this happens once and may take a minute...
+    echo  [۳/۴] در حال نصب بسته‌های موردنیاز - این کار فقط یک بار انجام می‌شود و ممکن است یک دقیقه طول بکشد...
     "%VPY%" -m pip install --upgrade pip --quiet
     "%VPY%" -m pip install -r requirements.txt --quiet
     if errorlevel 1 (
-        echo  [X] Package installation failed. Check your internet connection.
+        echo  [X] نصب بسته‌ها ناموفق بود. اتصال اینترنت خود را بررسی کنید.
         pause
         exit /b 1
     )
 ) else (
-    echo  [3/4] All packages installed.
+    echo  [۳/۴] همه بسته‌ها نصب هستند.
 )
 
 REM ---------------------------------------------------------------
-REM 4. Launch - the app opens your browser automatically
+REM ۴. اجرا - برنامه مرورگر را خودکار باز می‌کند
 REM ---------------------------------------------------------------
-echo  [4/4] Starting the application...
+echo  [۴/۴] در حال اجرای برنامه...
 echo.
-echo      The dashboard will open in your browser automatically.
-echo      If it does not, open:  http://localhost:8420
+echo      داشبورد به‌صورت خودکار در مرورگر شما باز می‌شود.
+echo      اگر باز نشد، این نشانی را باز کنید:  http://localhost:8420
 echo.
-echo      KEEP THIS WINDOW OPEN while you use the app.
-echo      Press Ctrl+C or close this window to stop.
+echo      تا وقتی از برنامه استفاده می‌کنید این پنجره را باز نگه دارید.
+echo      برای توقف Ctrl+C را بزنید یا این پنجره را ببندید.
 echo.
 
 "%VPY%" -m app.main
 
 echo.
-echo  The application has stopped.
+echo  برنامه متوقف شد.
 pause

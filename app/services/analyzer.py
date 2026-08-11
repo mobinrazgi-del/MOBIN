@@ -1,8 +1,8 @@
-"""Analysis orchestration and background job management.
+"""هماهنگی تحلیل و مدیریت کارهای پس‌زمینه.
 
-A pasted URL becomes a :class:`Job` that runs on a worker thread so the HTTP
-server (and therefore the UI) never blocks. The frontend polls the job for
-step-by-step progress.
+هر نشانی که کاربر وارد می‌کند به یک :class:`Job` تبدیل می‌شود که روی نخ کارگر
+اجرا می‌شود تا سرور HTTP (و در نتیجه رابط کاربری) هیچ‌وقت قفل نشود. رابط کاربری
+مرتب وضعیت کار را می‌پرسد تا پیشرفت مرحله‌به‌مرحله را نشان دهد.
 """
 from __future__ import annotations
 
@@ -27,17 +27,17 @@ _JOBS_LOCK = threading.Lock()
 _MAX_JOBS = 60
 
 CHANNEL_STEPS = [
-    ("parse", "Analyzing URL"),
-    ("channel", "Detecting channel"),
-    ("videos", "Collecting video data"),
-    ("metrics", "Calculating metrics"),
-    ("save", "Saving results"),
+    ("parse", "بررسی نشانی"),
+    ("channel", "شناسایی کانال"),
+    ("videos", "جمع‌آوری داده ویدیوها"),
+    ("metrics", "محاسبه شاخص‌ها"),
+    ("save", "ذخیره نتایج"),
 ]
 VIDEO_STEPS = [
-    ("parse", "Analyzing URL"),
-    ("video", "Collecting video data"),
-    ("metrics", "Calculating metrics"),
-    ("save", "Saving results"),
+    ("parse", "بررسی نشانی"),
+    ("video", "جمع‌آوری داده ویدیو"),
+    ("metrics", "محاسبه شاخص‌ها"),
+    ("save", "ذخیره نتایج"),
 ]
 
 
@@ -64,7 +64,7 @@ def list_jobs(limit: int = 10) -> list[dict[str, Any]]:
 
 
 class _JobTracker:
-    """Mutates a Job's step list as the pipeline advances."""
+    """با پیشرفت زنجیره تحلیل، فهرست مراحل یک Job را به‌روز می‌کند."""
 
     def __init__(self, job: Job, steps: list[tuple[str, str]]):
         self.job = job
@@ -104,12 +104,12 @@ class _JobTracker:
 
 
 # ---------------------------------------------------------------------------
-# Pipelines
+# زنجیره‌های تحلیل
 # ---------------------------------------------------------------------------
 
 def analyze_channel_sync(url: str, settings: dict[str, Any],
                          tracker: Optional[_JobTracker] = None) -> dict[str, Any]:
-    """Extract a channel, compute metrics and persist everything."""
+    """دریافت داده یک کانال، محاسبه شاخص‌ها و ذخیره همه چیز."""
     def step_start(key: str, detail: str = "") -> None:
         if tracker:
             tracker.start(key, detail)
@@ -118,22 +118,22 @@ def analyze_channel_sync(url: str, settings: dict[str, Any],
         if tracker:
             tracker.done(key, detail)
 
-    step_start("channel", "Reading channel page...")
+    step_start("channel", "خواندن صفحه کانال…")
     channel, flat_videos = extractor.fetch_channel_listing(
         url, settings,
         on_step=lambda k, d: tracker.detail(k, d) if tracker else None)
-    step_done("channel", channel.get("channel_name") or "Channel found")
+    step_done("channel", channel.get("channel_name") or "کانال پیدا شد")
 
-    step_start("videos", f"Found {len(flat_videos)} recent uploads")
+    step_start("videos", f"{len(flat_videos)} ویدیوی اخیر پیدا شد")
     videos = flat_videos
     if settings.get("deep_fetch", True) and flat_videos:
         def on_progress(done: int, total: int) -> None:
             if tracker:
-                tracker.detail("videos", f"Collecting full data {done}/{total}")
+                tracker.detail("videos", f"دریافت اطلاعات کامل {done}/{total}")
         videos = extractor.deep_fetch_videos(flat_videos, settings, on_progress)
-    step_done("videos", f"{len(videos)} videos collected")
+    step_done("videos", f"{len(videos)} ویدیو جمع‌آوری شد")
 
-    # Backfill channel-level facts from the richest video payload available.
+    # پر کردن اطلاعات سطح کانال از کامل‌ترین داده ویدیویی موجود.
     if channel.get("subscriber_count") is None:
         for v in videos:
             if v.get("subscriber_count"):
@@ -150,20 +150,20 @@ def analyze_channel_sync(url: str, settings: dict[str, Any],
                 channel["channel_name"] = v["channel_name"]
                 break
 
-    step_start("metrics", "Calculating metrics...")
+    step_start("metrics", "در حال محاسبه شاخص‌ها…")
     metrics = compute_channel_metrics(channel, videos)
     titles = aggregate_title_patterns([v.get("title") for v in videos])
     metrics["_titles"] = titles
     step_done("metrics")
 
-    step_start("save", "Saving to local database...")
+    step_start("save", "ذخیره در پایگاه داده محلی…")
     competitor_id = repo.upsert_competitor(channel, url)
     repo.replace_videos(competitor_id, videos)
     repo.save_metrics(competitor_id, metrics)
     step_done("save")
 
     repo.log_extraction(url, "channel", "success",
-                        f"Analyzed {channel.get('channel_name')} ({len(videos)} videos)")
+                        f"تحلیل {channel.get('channel_name')} ({len(videos)} ویدیو)")
     return {
         "kind": "channel",
         "competitor_id": competitor_id,
@@ -175,7 +175,7 @@ def analyze_channel_sync(url: str, settings: dict[str, Any],
 
 def analyze_video_sync(url: str, settings: dict[str, Any],
                        tracker: Optional[_JobTracker] = None) -> dict[str, Any]:
-    """Extract a single video, compute metrics and persist it."""
+    """دریافت داده یک ویدیو، محاسبه شاخص‌ها و ذخیره آن."""
     def step_start(key: str, detail: str = "") -> None:
         if tracker:
             tracker.start(key, detail)
@@ -184,19 +184,19 @@ def analyze_video_sync(url: str, settings: dict[str, Any],
         if tracker:
             tracker.done(key, detail)
 
-    step_start("video", "Collecting video data...")
+    step_start("video", "در حال دریافت داده ویدیو…")
     video = extractor.fetch_video(url, settings)
-    step_done("video", video.get("title") or "Video collected")
+    step_done("video", video.get("title") or "ویدیو دریافت شد")
 
-    step_start("metrics", "Calculating metrics...")
+    step_start("metrics", "در حال محاسبه شاخص‌ها…")
     subs = video.get("subscriber_count")
     metrics = compute_video_metrics(video, subs)
     title = analyze_title(video.get("title"))
     step_done("metrics")
 
-    step_start("save", "Saving to local database...")
+    step_start("save", "ذخیره در پایگاه داده محلی…")
     payload = {**video, "metrics": metrics, "title_analysis": title}
-    # Attach to an existing competitor when we already track that channel.
+    # اگر آن کانال از قبل دنبال می‌شود، ویدیو به همان رقیب موجود وصل شود.
     competitor_id = None
     if video.get("channel_id"):
         for comp in repo.list_competitors():
@@ -206,7 +206,7 @@ def analyze_video_sync(url: str, settings: dict[str, Any],
     repo.save_analyzed_video(payload, competitor_id)
     step_done("save")
 
-    repo.log_extraction(url, "video", "success", f"Analyzed video {video.get('title')}")
+    repo.log_extraction(url, "video", "success", f"تحلیل ویدیوی {video.get('title')}")
     return {
         "kind": "video",
         "video_id": video.get("video_id"),
@@ -229,10 +229,10 @@ def _run_job(job: Job, settings: dict[str, Any]) -> None:
         if parsed.kind == URLKind.UNKNOWN:
             raise ExtractionError(
                 code="invalid_url",
-                message="That does not look like a YouTube channel or video URL.",
-                hint="Examples: https://www.youtube.com/@channelname  or  "
+                message="این نشانی شبیه آدرس کانال یا ویدیوی یوتیوب نیست.",
+                hint="نمونه‌ها: https://www.youtube.com/@channelname  یا  "
                      "https://www.youtube.com/watch?v=VIDEOID",
-                technical=f"Input: {job.url!r}")
+                technical=f"ورودی: {job.url!r}")
         tracker.done("parse", f"Detected: {parsed.kind.value}")
 
         if parsed.kind == URLKind.VIDEO:
@@ -250,11 +250,11 @@ def _run_job(job: Job, settings: dict[str, Any]) -> None:
                 step.detail = exc.message
         repo.log_extraction(job.url, job.kind, "error", exc.message, exc.technical)
     except Exception as exc:  # pragma: no cover - safety net
-        log.exception("Unexpected analysis failure")
+        log.exception("خطای پیش‌بینی‌نشده در تحلیل")
         friendly = ExtractionError(
             code="internal_error",
-            message="Something went wrong while analyzing this URL.",
-            hint="Open Technical details for the raw error, then try again.",
+            message="هنگام تحلیل این نشانی مشکلی پیش آمد.",
+            hint="برای دیدن خطای خام «جزئیات فنی» را باز کنید و دوباره تلاش کنید.",
             technical=f"{type(exc).__name__}: {exc}")
         job.status = "failed"
         job.error = friendly.to_dict()
@@ -267,7 +267,7 @@ def _run_job(job: Job, settings: dict[str, Any]) -> None:
 
 
 def start_analysis(url: str) -> Job:
-    """Create a job and run it on a background thread."""
+    """ساخت یک کار و اجرای آن روی نخ پس‌زمینه."""
     settings = repo.get_settings()
     job = Job(id=uuid.uuid4().hex[:12], url=(url or "").strip(), created_at=_now())
     parsed = parse_youtube_url(job.url)
@@ -283,11 +283,11 @@ def start_analysis(url: str) -> Job:
 
 
 # ---------------------------------------------------------------------------
-# Read models used by the API
+# مدل‌های خواندنی که API از آن‌ها استفاده می‌کند
 # ---------------------------------------------------------------------------
 
 def build_competitor_view(competitor_id: int) -> Optional[dict[str, Any]]:
-    """Assemble everything the competitor detail page needs."""
+    """گردآوری همه چیزی که صفحه جزئیات رقیب لازم دارد."""
     competitor = repo.get_competitor(competitor_id)
     if not competitor:
         return None
@@ -298,7 +298,7 @@ def build_competitor_view(competitor_id: int) -> Optional[dict[str, Any]]:
         repo.save_metrics(competitor_id, metrics)
 
     settings = repo.get_settings()
-    from app.services.revenue import compute_revenue  # local import avoids cycle
+    from app.services.revenue import compute_revenue  # ایمپورت محلی برای جلوگیری از وابستگی حلقوی
     revenue = compute_revenue(competitor, metrics.get("_summary", {}), settings)
 
     for video in videos:
@@ -316,7 +316,7 @@ def build_competitor_view(competitor_id: int) -> Optional[dict[str, Any]]:
 
 def build_video_view(video_id: str, competitor_id: Optional[int] = None
                      ) -> Optional[dict[str, Any]]:
-    """Detail view for one video, from either the channel set or a direct analysis."""
+    """نمای جزئیات یک ویدیو، از مجموعه ویدیوهای کانال یا از تحلیل مستقیم."""
     video = None
     if competitor_id:
         video = repo.get_video(competitor_id, video_id)

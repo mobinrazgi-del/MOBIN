@@ -1,8 +1,9 @@
-"""SQLite connection handling.
+"""مدیریت اتصال به SQLite.
 
-A single database file lives in ``data/analyzer.db``. Connections are created
-per-call (short lived) which keeps threading simple: the analysis workers run
-in background threads and each gets its own connection.
+یک فایل پایگاه داده در ``data/analyzer.db`` نگهداری می‌شود. اتصال‌ها برای هر
+فراخوانی جداگانه و کوتاه‌عمر ساخته می‌شوند؛ این کار کار با نخ‌ها را ساده نگه
+می‌دارد، چون کارگرهای تحلیل روی نخ‌های پس‌زمینه اجرا می‌شوند و هرکدام اتصال
+خودشان را می‌گیرند.
 """
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ def _connect(path: Path | None = None) -> sqlite3.Connection:
 
 
 def init_db(path: Path | None = None) -> None:
-    """Create tables if they do not exist. Safe to call repeatedly."""
+    """ساخت جدول‌ها در صورت نبودن. فراخوانی چندباره آن بی‌خطر است."""
     global _initialised
     with _INIT_LOCK:
         target = path or DB_PATH
@@ -41,7 +42,7 @@ def init_db(path: Path | None = None) -> None:
 
 @contextmanager
 def get_conn() -> Iterator[sqlite3.Connection]:
-    """Context manager yielding a committed/rolled-back connection."""
+    """مدیر زمینه‌ای که اتصالی با commit/rollback خودکار برمی‌گرداند."""
     if not _initialised:
         init_db()
     conn = _connect()
