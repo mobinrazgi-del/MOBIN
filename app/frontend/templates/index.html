@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{{ app_name }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="/static/css/app.css?v={{ app_version }}" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#128200;</text></svg>" />
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">YA</div>
+      <div class="brand-text">
+        <div class="brand-title">YouTube Competitor</div>
+        <div class="brand-sub">Analyzer</div>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-route="dashboard">
+        <span class="nav-icon">◧</span><span>Dashboard</span>
+      </button>
+      <button class="nav-item" data-route="add">
+        <span class="nav-icon">＋</span><span>Add Competitor</span>
+      </button>
+      <button class="nav-item" data-route="competitors">
+        <span class="nav-icon">☰</span><span>Competitors</span>
+        <span class="nav-badge" id="navCompetitorCount">0</span>
+      </button>
+      <button class="nav-item" data-route="compare">
+        <span class="nav-icon">⇄</span><span>Compare</span>
+      </button>
+      <button class="nav-item" data-route="leaderboard">
+        <span class="nav-icon">▲</span><span>Leaderboard</span>
+      </button>
+      <button class="nav-item" data-route="export">
+        <span class="nav-icon">⤓</span><span>Export</span>
+      </button>
+      <button class="nav-item" data-route="settings">
+        <span class="nav-icon">⚙</span><span>Settings</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="status-chip" id="statusChip" data-route="settings">
+        <span class="status-dot" id="statusDot"></span>
+        <span class="status-text" id="statusText">Checking system…</span>
+      </button>
+      <div class="version-line">v{{ app_version }} · Local only</div>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-titles">
+        <h1 id="pageTitle">{{ app_name }}</h1>
+        <p id="pageSubtitle">{{ app_subtitle }}</p>
+      </div>
+      <div class="topbar-actions">
+        <div class="quick-add">
+          <input type="text" id="quickUrl" class="quick-input"
+                 placeholder="Paste YouTube channel or video URL…"
+                 autocomplete="off" spellcheck="false" />
+          <span class="quick-kind" id="quickKind"></span>
+          <button class="btn btn-primary" id="quickAnalyze">Analyze</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="content" id="content"><!-- views render here --></div>
+
+    <footer class="app-footer">
+      <span>All data extracted locally with yt-dlp · nothing leaves this computer</span>
+      <span class="legend">
+        <span class="q-pill q-collected">collected</span>
+        <span class="q-pill q-calculated">calculated</span>
+        <span class="q-pill q-estimated">estimated</span>
+        <span class="q-pill q-unavailable">N/A</span>
+      </span>
+    </footer>
+  </main>
+</div>
+
+<!-- ================= OVERLAYS ================= -->
+<div class="modal-backdrop" id="modalBackdrop" hidden>
+  <div class="modal" id="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h3 id="modalTitle">Title</h3>
+      <button class="icon-btn" id="modalClose" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toastStack"></div>
+
+<script src="/static/js/format.js?v={{ app_version }}"></script>
+<script src="/static/js/api.js?v={{ app_version }}"></script>
+<script src="/static/js/charts.js?v={{ app_version }}"></script>
+<script src="/static/js/components.js?v={{ app_version }}"></script>
+<script src="/static/js/views.js?v={{ app_version }}"></script>
+<script src="/static/js/app.js?v={{ app_version }}"></script>
+</body>
+</html>

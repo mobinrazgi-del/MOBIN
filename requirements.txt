@@ -1,0 +1,10 @@
+# YouTube Competitor Analyzer - Version 1
+# Local desktop research dashboard. No paid APIs, no cloud services.
+
+fastapi>=0.110,<1.0
+uvicorn>=0.27,<1.0
+jinja2>=3.1,<4.0
+
+# YouTube extraction engine. Keep this updated - YouTube changes often:
+#   .venv\Scripts\python.exe -m pip install -U yt-dlp
+yt-dlp>=2024.1.1
