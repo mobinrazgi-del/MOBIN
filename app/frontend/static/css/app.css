@@ -528,3 +528,73 @@ input[type="number"], .stat-value, .mini-value, .bar-value,
   unicode-bidi:plaintext;
 }
 .chart-svg text { direction:rtl; }
+
+/* ================== گزارش رقابتی: بخش‌های تازه ================== */
+
+/* دکمه‌های اصلی «تحلیل کانال» / «تحلیل ویدیو» */
+.analyze-actions {
+  display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;
+}
+.analyze-actions .btn { min-width:168px; justify-content:center; }
+.btn-icon { margin-inline-end:7px; opacity:.85; }
+
+/* سطرهای برترین / کم‌بازده‌ترین ویدیوها */
+.hl-row {
+  display:flex; align-items:center; gap:11px; padding:9px 4px;
+  border-bottom:1px solid var(--border); transition:background .12s ease;
+}
+.hl-row:last-child { border-bottom:0; }
+.hl-row:hover { background:var(--surface-hover); }
+.hl-rank {
+  flex:none; width:24px; height:24px; border-radius:7px; display:grid;
+  place-items:center; font-size:12px; font-weight:700;
+  background:var(--surface); color:var(--text-dim);
+}
+.hl-rank.bad { background:rgba(244,103,107,.13); color:var(--bad); }
+.hl-rank.good { background:rgba(49,208,165,.13); color:var(--good); }
+.hl-thumb {
+  flex:none; width:64px; height:36px; object-fit:cover; border-radius:6px;
+  background:var(--bg-3);
+}
+.hl-title { flex:1; min-width:0; unicode-bidi:plaintext; overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap; }
+.hl-views { flex:none; font-weight:640; direction:ltr; unicode-bidi:plaintext; }
+.hl-date { flex:none; font-size:12px; min-width:92px; text-align:end; }
+
+/* نوار ترکیب شورتز و ویدیوی بلند */
+.split-bar {
+  display:flex; height:13px; border-radius:99px; overflow:hidden;
+  margin-top:14px; background:var(--bg-3);
+}
+.split-shorts { background:linear-gradient(90deg,var(--warn),#f5b54488); }
+.split-long   { background:linear-gradient(90deg,var(--accent),var(--accent-2)); }
+.split-legend {
+  display:flex; gap:18px; flex-wrap:wrap; margin-top:12px;
+  font-size:13px; color:var(--text-dim);
+}
+.split-legend i {
+  display:inline-block; width:9px; height:9px; border-radius:3px;
+  margin-inline-end:6px;
+}
+.dot-shorts { background:var(--warn); }
+.dot-long   { background:var(--accent); }
+.verdict {
+  margin-top:13px; padding:10px 12px; border-radius:var(--radius-s);
+  background:var(--accent-soft); color:var(--text); font-size:13px;
+  border:1px solid rgba(109,140,255,.2);
+}
+
+/* وضعیت مفسر جاوااسکریپت در صفحه تنظیمات */
+.runtime-line {
+  display:flex; align-items:center; gap:9px; flex-wrap:wrap;
+  padding:9px 0; border-bottom:1px solid var(--border); font-size:13px;
+}
+.runtime-line:last-child { border-bottom:0; }
+.runtime-name { min-width:88px; font-weight:600; }
+.runtime-path { color:var(--text-mute); font-size:12px;
+  direction:ltr; unicode-bidi:plaintext; }
+
+@media (max-width:860px){
+  .hl-date, .hl-thumb { display:none; }
+  .analyze-actions .btn { flex:1; min-width:0; }
+}

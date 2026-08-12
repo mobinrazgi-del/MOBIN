@@ -193,8 +193,13 @@
              جمع می‌کند، شاخص‌ها را محاسبه می‌کند و نتیجه را در پایگاه داده محلی شما ذخیره می‌کند.</p>
           <div class="url-row">
             <input type="text" class="url-input" id="addUrl" spellcheck="false" autocomplete="off" dir="ltr"
-              placeholder="نشانی کانال یا ویدیوی یوتیوب را اینجا بچسبانید..." value="${esc(params?.url || '')}" />
-            <button class="btn btn-primary btn-lg" id="addAnalyze">تحلیل کن</button>
+              placeholder="نشانی ویدیو یا کانال یوتیوب را اینجا بچسبانید..." value="${esc(params?.url || '')}" />
+          </div>
+          <div class="analyze-actions">
+            <button class="btn btn-primary btn-lg" id="analyzeChannel">
+              <span class="btn-icon">▤</span> تحلیل کانال</button>
+            <button class="btn btn-lg" id="analyzeVideo">
+              <span class="btn-icon">▶</span> تحلیل ویدیو</button>
           </div>
           <div class="url-hints">
             <span>کانال: <code>youtube.com/@channelname</code></span>
@@ -206,8 +211,18 @@
         <div id="recentArea"></div>`;
 
       const input = el.querySelector('#addUrl');
-      const button = el.querySelector('#addAnalyze');
+      const channelBtn = el.querySelector('#analyzeChannel');
+      const videoBtn = el.querySelector('#analyzeVideo');
       const hint = el.querySelector('#detectHint');
+
+      /* دکمه‌ای که با نوع شناسایی‌شده نشانی می‌خواند برجسته می‌شود، اما هر دو
+         دکمه همیشه فعال می‌مانند تا کاربر بتواند انتخاب خودش را تحمیل کند. */
+      const highlight = (kind) => {
+        const isChannel = kind === 'channel' || kind === 'playlist';
+        const isVideo = kind === 'video';
+        channelBtn.classList.toggle('btn-primary', isChannel || (!isVideo && !isChannel));
+        videoBtn.classList.toggle('btn-primary', isVideo);
+      };
 
       const detect = () => {
         const value = input.value.trim();
@@ -220,6 +235,7 @@
             unknown: '<span class="badge badge-warn">این نشانی یوتیوب شناخته نشد</span>'
           };
           hint.innerHTML = map[parsed.kind] || '';
+          highlight(parsed.kind);
         }).catch(() => { hint.innerHTML = ''; });
       };
       let debounce;
@@ -229,32 +245,40 @@
       });
       if (input.value) detect();
 
-      const run = () => Views.add.startAnalysis(input.value.trim(), el);
-      button.addEventListener('click', run);
-      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+      const run = (kind) => Views.add.startAnalysis(input.value.trim(), el, kind);
+      channelBtn.addEventListener('click', () => run('channel'));
+      videoBtn.addEventListener('click', () => run('video'));
+      // Enter نوع شناسایی‌شده را اجرا می‌کند تا جریان کار سریع بماند.
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(null); });
       input.focus();
 
       renderRecentJobs(el.querySelector('#recentArea'));
       if (params?.autostart && params.url) run();
     },
 
-    async startAnalysis(url, el) {
+    async startAnalysis(url, el, kind) {
       const area = el.querySelector('#progressArea');
-      const button = el.querySelector('#addAnalyze');
+      const buttons = [el.querySelector('#analyzeChannel'), el.querySelector('#analyzeVideo')]
+        .filter(Boolean);
+      const labels = buttons.map((b) => b.innerHTML);
+      const restore = () => buttons.forEach((b, i) => {
+        b.disabled = false;
+        b.innerHTML = labels[i];
+      });
       if (!url) {
         UI.toast('bad', 'چیزی برای تحلیل نیست', 'ابتدا یک نشانی یوتیوب وارد کنید.');
         return;
       }
-      button.disabled = true;
-      button.innerHTML = '<span class="spinner"></span> در حال تحلیل';
+      const pressed = kind === 'video' ? buttons[1] : buttons[0];
+      buttons.forEach((b) => { b.disabled = true; });
+      if (pressed) pressed.innerHTML = '<span class="spinner"></span> در حال تحلیل';
 
       let job;
       try {
-        job = await API.analyze(url);
+        job = await API.analyze(url, kind);
       } catch (err) {
         area.innerHTML = UI.errorPanel(err);
-        button.disabled = false;
-        button.textContent = 'تحلیل کن';
+        restore();
         return;
       }
 
@@ -304,8 +328,7 @@
       } catch (err) {
         area.innerHTML = UI.errorPanel(err);
       } finally {
-        button.disabled = false;
-        button.textContent = 'تحلیل کن';
+        restore();
         renderRecentJobs(el.querySelector('#recentArea'));
       }
     }
@@ -391,6 +414,101 @@
     }
   };
 
+  /* ------------------------------------------------------------------ */
+  /* بخش‌های گزارش رقابتی: ضعیف‌ترین‌ها، شورتز در برابر بلند، تناوب انتشار */
+  /* ------------------------------------------------------------------ */
+
+  /** یک سطر فشرده ویدیو برای فهرست‌های برترین/ضعیف‌ترین. */
+  function highlightRow(v, rank, tone) {
+    return `<div class="hl-row" data-video-open="${esc(v.video_id)}" style="cursor:pointer">
+      <span class="hl-rank ${tone}">${Fmt.faDigits(rank)}</span>
+      <img class="hl-thumb" src="${esc(v.thumbnail_url || '')}" alt="" loading="lazy"
+           onerror="this.style.visibility='hidden'" />
+      <span class="hl-title" title="${esc(v.title || '')}">${esc(Fmt.truncate(v.title, 70))}</span>
+      ${v.is_short ? '<span class="badge badge-warn">شورتز</span>' : ''}
+      <span class="hl-views">${esc(Fmt.metric('view_count', v.view_count))}</span>
+      <span class="hl-date dim">${esc(Fmt.date(v.upload_date))}</span>
+    </div>`;
+  }
+
+  function renderWorstVideos(h) {
+    if (!h?.worst?.length) return '';
+    return `<div class="section">
+      <div class="section-head"><div><div class="section-title">کم‌بازده‌ترین ویدیوها</div>
+        <div class="section-sub">کمترین بازدید در نمونه تحلیل‌شده. ویدیوهای تازه‌منتشرشده
+          طبیعتاً پایین‌ترند — این فهرست را در کنار تاریخ انتشار بخوانید.</div></div></div>
+      <div class="card">${h.worst.map((v, i) => highlightRow(v, i + 1, 'bad')).join('')}</div>
+    </div>`;
+  }
+
+  function renderShortsVsLong(h, summary) {
+    const s = h?.shorts_vs_long;
+    if (!s || (!s.shorts_count && !s.longform_count)) return '';
+    const total = s.shorts_count + s.longform_count;
+    const shortsPct = total ? (s.shorts_count / total) * 100 : 0;
+    // برنده فقط وقتی اعلام می‌شود که هر دو سمت داده واقعی داشته باشند.
+    let verdict = '';
+    if (s.shorts_avg_views != null && s.longform_avg_views != null) {
+      const better = s.shorts_avg_views > s.longform_avg_views ? 'شورتز' : 'ویدیوی بلند';
+      const ratio = Math.max(s.shorts_avg_views, s.longform_avg_views)
+        / Math.max(1, Math.min(s.shorts_avg_views, s.longform_avg_views));
+      verdict = `<div class="verdict">در این نمونه، <strong>${better}</strong> به‌طور میانگین
+        ${esc(Fmt.faDigits(ratio.toFixed(1).replace('.', '٫')))} برابر بازدید بیشتری گرفته است.</div>`;
+    }
+    return `<div class="section">
+      <div class="section-head"><div><div class="section-title">شورتز در برابر ویدیوی بلند</div>
+        <div class="section-sub">بر پایه ${Fmt.faDigits(total)} ویدیوی دسته‌بندی‌شده</div></div></div>
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="card-title">ترکیب انتشار</div>
+          <div class="split-bar" title="شورتز ${Fmt.faDigits(s.shorts_count)} · بلند ${Fmt.faDigits(s.longform_count)}">
+            <div class="split-shorts" style="width:${shortsPct.toFixed(1)}%"></div>
+            <div class="split-long" style="width:${(100 - shortsPct).toFixed(1)}%"></div>
+          </div>
+          <div class="split-legend">
+            <span><i class="dot-shorts"></i> شورتز: <strong>${Fmt.faDigits(s.shorts_count)}</strong>
+              (${esc(Fmt.percent(shortsPct, 1))})</span>
+            <span><i class="dot-long"></i> بلند: <strong>${Fmt.faDigits(s.longform_count)}</strong>
+              (${esc(Fmt.percent(100 - shortsPct, 1))})</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">میانگین بازدید هر نوع</div>
+          <div style="margin-top:12px">${Charts.barChart([
+            { label: 'شورتز', value: s.shorts_avg_views },
+            { label: 'ویدیوی بلند', value: s.longform_avg_views }
+          ].filter((r) => r.value != null))}</div>
+          ${s.shorts_avg_views == null || s.longform_avg_views == null
+            ? `<div class="dim" style="margin-top:10px">${esc(Fmt.NA)} — یکی از دو نوع در این
+                 نمونه ویدیویی با آمار بازدید ندارد.</div>` : ''}
+          ${verdict}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function renderCadence(h) {
+    if (!h?.cadence?.length) return '';
+    const rows = h.cadence.slice(-12);
+    return `<div class="section">
+      <div class="section-head"><div><div class="section-title">تناوب انتشار</div>
+        <div class="section-sub">تعداد ویدیوهای منتشرشده در هر ماه (از نمونه تحلیل‌شده)</div></div></div>
+      <div class="card">${Charts.barChart(rows.map((r) => ({
+        label: faMonth(r.month), value: r.count
+      })))}</div>
+    </div>`;
+  }
+
+  /** «۲۰۲۶-۰۳» را به ماه شمسی خوانا تبدیل می‌کند. */
+  function faMonth(iso) {
+    const [y, m] = String(iso).split('-').map(Number);
+    if (!y || !m) return iso;
+    try {
+      return new Date(Date.UTC(y, m - 1, 15))
+        .toLocaleDateString('fa-IR', { year: 'numeric', month: 'short' });
+    } catch (e) { return iso; }
+  }
+
   function detailedCompetitorCard(c, settings) {
     const m = c.metrics_summary || {};
     return `<div class="card card-hover comp-card">
@@ -449,6 +567,7 @@
 
       const summary = metrics._summary || {};
       const titlePatterns = metrics._titles || {};
+      const highlights = metrics._highlights || {};
       const currency = revenue?.currency || 'USD';
 
       el.innerHTML = `
@@ -546,6 +665,10 @@
           </div>
           <div id="topVideos"></div>
         </div>
+
+        ${renderWorstVideos(highlights)}
+        ${renderShortsVsLong(highlights, summary)}
+        ${renderCadence(highlights)}
 
         ${titlePatterns.patterns?.length ? `<div class="section">
           <div class="section-head"><div><div class="section-title">الگوهای مشاهده‌شده در عنوان‌ها</div>
@@ -1219,6 +1342,7 @@
                 <div class="status-version">${esc(c.version || 'پیدا نشد')}</div>
               </div>`).join('')}
           </div>
+          ${renderRuntimePanel(status)}
           <div class="grid grid-4" style="margin-top:14px">
             <div class="stat"><div class="stat-label">سیستم‌عامل</div>
               <div class="stat-value" style="font-size:15px">${esc(status.app.platform)}</div></div>
@@ -1321,6 +1445,50 @@
       });
     }
   };
+
+  /** جزئیات مفسر جاوااسکریپت و ابزارهای محیطی (Agent Reach / mcporter). */
+  function renderRuntimePanel(status) {
+    const rt = status.js_runtime;
+    if (!rt) return '';
+    const runtimes = (rt.all || []).map((r) => {
+      const state = r.found
+        ? (r.supported ? (rt.active === r.name ? 'فعال' : 'در دسترس') : 'نسخه قدیمی')
+        : 'نصب نیست';
+      const tone = !r.found ? 'q-unavailable'
+        : (rt.active === r.name ? 'q-collected' : r.supported ? 'q-calculated' : 'q-estimated');
+      return `<div class="runtime-line">
+        <span class="q-pill ${tone}">${esc(state)}</span>
+        <span class="runtime-name">${esc(r.name)}</span>
+        <span class="dim">${esc(r.version || Fmt.NA)}</span>
+        ${r.path ? `<span class="runtime-path">${esc(Fmt.truncate(r.path, 60))}</span>` : ''}
+        ${r.error ? `<span class="dim">· ${esc(r.error)}</span>` : ''}
+      </div>`;
+    }).join('');
+
+    const env = (status.environment || []).map((c) => `<div class="runtime-line">
+      <span class="q-pill ${c.status === 'ready' ? 'q-collected' : 'q-unavailable'}">
+        ${c.status === 'ready' ? 'نصب' : 'نصب نیست'}</span>
+      <span class="runtime-name">${esc(c.name)}</span>
+      <span class="dim">${esc(c.version || Fmt.NA)}</span>
+      <span class="dim">· ${esc(c.detail)}</span>
+    </div>`).join('');
+
+    return `<details class="card" style="margin-top:14px">
+      <summary style="cursor:pointer;font-weight:620">
+        مفسر جاوااسکریپت و ابزارهای محیطی
+        ${rt.active ? `<span class="badge badge-good">${esc(rt.active)}</span>`
+                    : '<span class="badge badge-bad">هیچ مفسری فعال نیست</span>'}
+      </summary>
+      <div style="margin-top:12px">
+        <div class="card-sub" style="margin-bottom:8px">yt-dlp برای حل چالش جاوااسکریپت
+          یوتیوب به یکی از این‌ها نیاز دارد. مفسر پیش‌فرض خود yt-dlp «deno» است؛ این
+          برنامه مفسر واقعاً نصب‌شده روی رایانه شما را صریحاً به آن معرفی می‌کند.</div>
+        ${runtimes}
+        ${env ? `<div class="card-sub" style="margin:14px 0 8px">ابزارهای محیطی
+          (در تحلیل یوتیوب استفاده نمی‌شوند)</div>${env}` : ''}
+      </div>
+    </details>`;
+  }
 
   function settingRow(label, description, control) {
     return `<div class="setting-row">

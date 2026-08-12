@@ -76,12 +76,18 @@ def start_analyze(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     url = (payload.get("url") or "").strip()
     if not url:
         raise HTTPException(400, "لطفاً نشانی کانال یا ویدیوی یوتیوب را وارد کنید.")
+    kind = (payload.get("kind") or "").strip().lower() or None
+    if kind and kind not in {"channel", "video"}:
+        raise HTTPException(400, "نوع تحلیل باید «channel» یا «video» باشد.")
     status = system_status.collect_status()
     if not status["can_analyze"]:
+        missing = [c["name"] for c in status["checks"]
+                   if c["required"] and c["status"] == "missing"]
         raise HTTPException(
-            503, "ابزار yt-dlp روی این رایانه در دسترس نیست، پس تحلیل انجام نمی‌شود. "
-                 "صفحه «وضعیت سیستم» را ببینید.")
-    job = analyzer.start_analysis(url)
+            503, "پیش‌نیازهای تحلیل روی این رایانه در دسترس نیستند"
+                 + (f" ({'، '.join(missing)})" if missing else "")
+                 + ". صفحه «وضعیت سیستم» را ببینید.")
+    job = analyzer.start_analysis(url, kind)
     return job.to_dict()
 
 

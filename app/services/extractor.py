@@ -20,6 +20,7 @@ from typing import Any, Callable, Optional
 
 from app.config import YTDLP_BASE_OPTS
 from app.models.schemas import ExtractionError
+from app.services import jsruntime
 from app.utils.formatting import (best_thumbnail, days_since, parse_upload_date,
                                   safe_div, to_int)
 from app.utils.urls import channel_tab_url, thumbnail_url, video_url
@@ -66,6 +67,13 @@ _ERROR_PATTERNS: list[tuple[str, str, str, str]] = [
      "اتصال اینترنت، VPN یا فایروال را بررسی کنید و دوباره تلاش کنید."),
     (r"does not have a .*tab|this channel does not have", "no_tab",
      "این بخش از کانال وجود ندارد (شاید کانال ویدیویی از این نوع نداشته باشد).", ""),
+    (r"no supported javascript runtime|javascript runtime is required|"
+     r"could not find (?:a )?(?:supported )?js(?: |-)?runtime|jsc:.*not available|"
+     r"unable to solve.*challenge|failed to solve.*js challenge",
+     "js_runtime_missing",
+     "برای حل چالش جاوااسکریپت یوتیوب، مفسر جاوااسکریپت در دسترس نبود.",
+     "Node.js نسخه ۲۲ یا بالاتر را نصب کنید و برنامه را دوباره اجرا کنید. "
+     "صفحه «وضعیت سیستم» نشان می‌دهد کدام مفسر شناسایی شده است."),
     (r"unsupported url|unable to extract|not a valid url", "unsupported",
      "ابزار yt-dlp این نشانی را به عنوان محتوای یوتیوب نشناخت.",
      "نشانی کانال (youtube.com/@name) یا ویدیو (youtube.com/watch?v=...) را وارد کنید."),
@@ -107,7 +115,12 @@ def _run_cli(url: str, extra_args: list[str], timeout: int) -> dict[str, Any]:
             message="ابزار yt-dlp روی این رایانه پیدا نشد.",
             hint="با این دستور نصب کنید:  pip install -U yt-dlp",
         )
-    cmd = [binary, "-J", "--no-warnings", "--ignore-config", *extra_args, url]
+    # نکته مهم: عمداً از ``--ignore-config`` استفاده نمی‌کنیم. اگر کاربر در فایل
+    # پیکربندی yt-dlp مفسر جاوااسکریپت یا تنظیمات شبکه‌ای تعریف کرده باشد، نادیده
+    # گرفتن آن باعث می‌شود چالش جاوااسکریپت یوتیوب حل نشود.
+    # به‌جای آن، مفسر شناسایی‌شده را صریحاً پاس می‌دهیم.
+    cmd = [binary, "-J", "--no-warnings",
+           *jsruntime.ytdlp_cli_args(), *extra_args, url]
     creation = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
                           creationflags=creation)
@@ -140,8 +153,14 @@ class _QuietLogger:
 
 
 def _extract(url: str, opts: dict[str, Any], timeout: int = 120) -> dict[str, Any]:
-    """اجرای یک بار دریافت داده و بازگرداندن دیکشنری اطلاعات."""
-    merged = {**YTDLP_BASE_OPTS, "logger": _QuietLogger(), **opts}
+    """اجرای یک بار دریافت داده و بازگرداندن دیکشنری اطلاعات.
+
+    مفسر جاوااسکریپت شناسایی‌شده روی این رایانه (معمولاً Node) پیش از هر چیز
+    اعمال می‌شود؛ بدون آن، yt-dlp سراغ مفسر پیش‌فرض «deno» می‌رود که روی بیشتر
+    ویندوزها نصب نیست و چالش جاوااسکریپت یوتیوب حل نمی‌شود.
+    """
+    merged = {**YTDLP_BASE_OPTS, **jsruntime.ytdlp_python_opts(),
+              "logger": _QuietLogger(), **opts}
     if HAS_YTDLP_MODULE:
         try:
             with yt_dlp.YoutubeDL(merged) as ydl:
@@ -329,12 +348,13 @@ def fetch_channel_listing(url: str, settings: dict[str, Any],
         "retries": settings.get("retries", 2),
     }
 
-    notify("channel", "Reading channel page...")
+    notify("channel", "خواندن صفحه کانال…")
     try:
         info = _extract(videos_url, opts)
     except ExtractionError as exc:
         if exc.code in {"no_tab", "unsupported", "no_data"}:
-            info = _extract(url, opts)  # some channels resolve only at the root
+            # برخی کانال‌ها فقط از نشانی ریشه پاسخ می‌دهند (مثلاً کانال بدون بخش ویدیو).
+            info = _extract(url, opts)
         else:
             raise
 
@@ -347,16 +367,24 @@ def fetch_channel_listing(url: str, settings: dict[str, Any],
             entries = [e for e in nested if isinstance(e, dict)]
 
     shorts_ids: set[str] = set()
+    shorts_entries: list[dict[str, Any]] = []
     if settings.get("include_shorts_tab", True):
-        notify("channel", "Checking Shorts tab...")
+        notify("channel", "بررسی بخش شورتز…")
         try:
             shorts_info = _extract(channel_tab_url(url, "shorts"),
                                    {**opts, "playlistend": max_videos})
             for e in (shorts_info.get("entries") or []):
                 if isinstance(e, dict) and e.get("id"):
                     shorts_ids.add(e["id"])
+                    shorts_entries.append(e)
         except ExtractionError as exc:
-            log.info("Shorts tab unavailable: %s", exc.code)
+            log.info("بخش شورتز در دسترس نبود: %s", exc.code)
+
+    # کانالی که فقط شورتز منتشر می‌کند بخش «ویدیوها» ندارد؛ در این حالت به‌جای
+    # گزارش «کانال بدون ویدیو»، از خود بخش شورتز استفاده می‌کنیم.
+    if not entries and shorts_entries:
+        log.info("بخش ویدیوها خالی بود؛ از بخش شورتز استفاده شد.")
+        entries = shorts_entries
 
     videos: list[dict[str, Any]] = []
     for entry in entries[:max_videos]:
@@ -365,6 +393,15 @@ def fetch_channel_listing(url: str, settings: dict[str, Any],
         video = normalize_video(entry, settings.get("shorts_max_duration", 60), "flat")
         if video.get("video_id"):
             videos.append(video)
+
+    if not videos:
+        raise ExtractionError(
+            code="channel_empty",
+            message="این کانال هیچ ویدیوی عمومی‌ای ندارد که بتوان تحلیل کرد.",
+            hint="ممکن است کانال تازه ساخته شده باشد، همه ویدیوها خصوصی باشند، "
+                 "یا نشانی به یک کانال بدون محتوا اشاره کند.",
+            technical=f"channel={channel.get('channel_name')!r} entries=0",
+        )
 
     if channel.get("video_count") is None:
         channel["video_count"] = to_int(info.get("playlist_count"))

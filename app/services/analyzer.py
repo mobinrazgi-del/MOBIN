@@ -28,9 +28,11 @@ _MAX_JOBS = 60
 
 CHANNEL_STEPS = [
     ("parse", "بررسی نشانی"),
-    ("channel", "شناسایی کانال"),
-    ("videos", "جمع‌آوری داده ویدیوها"),
+    ("channel", "اطلاعات کانال"),
+    ("videos", "دریافت ویدیوها"),
+    ("process", "پردازش فراداده"),
     ("metrics", "محاسبه شاخص‌ها"),
+    ("report", "ساخت گزارش رقابتی"),
     ("save", "ذخیره نتایج"),
 ]
 VIDEO_STEPS = [
@@ -41,8 +43,44 @@ VIDEO_STEPS = [
 ]
 
 
+KIND_LABELS = {"channel": "کانال", "video": "ویدیو",
+               "playlist": "پلی‌لیست", "unknown": "ناشناخته"}
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _wants_channel(kind: URLKind, forced: Optional[str]) -> bool:
+    """آیا این کار باید به‌عنوان تحلیل کانال اجرا شود؟
+
+    انتخاب صریح کاربر (دکمه‌های «تحلیل کانال» / «تحلیل ویدیو») بر تشخیص خودکار
+    نشانی اولویت دارد.
+    """
+    if forced == "channel":
+        return True
+    if forced == "video":
+        return False
+    return kind in {URLKind.CHANNEL, URLKind.PLAYLIST}
+
+
+def _channel_url_from_video(video_url_: str, settings: dict[str, Any]) -> str:
+    """نشانی کانالِ صاحب یک ویدیو را پیدا می‌کند.
+
+    وقتی کاربر نشانی ویدیو را می‌چسباند اما «تحلیل کانال» را می‌زند، منظورش
+    تحلیل کانال سازنده آن ویدیو است.
+    """
+    info = extractor.fetch_video(video_url_, settings)
+    target = info.get("channel_url") or info.get("channel_id")
+    if not target:
+        raise ExtractionError(
+            code="channel_not_found",
+            message="کانال صاحب این ویدیو شناسایی نشد.",
+            hint="نشانی خود کانال را وارد کنید، یا دکمه «تحلیل ویدیو» را بزنید.",
+            technical=f"video={info.get('video_id')!r}")
+    if target.startswith("UC"):
+        target = f"https://www.youtube.com/channel/{target}"
+    return target
 
 
 def _register(job: Job) -> None:
@@ -133,6 +171,16 @@ def analyze_channel_sync(url: str, settings: dict[str, Any],
         videos = extractor.deep_fetch_videos(flat_videos, settings, on_progress)
     step_done("videos", f"{len(videos)} ویدیو جمع‌آوری شد")
 
+    step_start("process", "بررسی کیفیت و کامل بودن داده‌ها…")
+    full = sum(1 for v in videos if v.get("detail_level") == "full")
+    failed = [v for v in videos if v.get("fetch_error")]
+    if failed:
+        log.info("%d ویدیو فراداده کامل نگرفتند: %s", len(failed),
+                 {v.get("fetch_error") for v in failed})
+    step_done("process",
+              f"{full}/{len(videos)} ویدیو با فراداده کامل"
+              + (f" · {len(failed)} ناقص" if failed else ""))
+
     # پر کردن اطلاعات سطح کانال از کامل‌ترین داده ویدیویی موجود.
     if channel.get("subscriber_count") is None:
         for v in videos:
@@ -152,9 +200,12 @@ def analyze_channel_sync(url: str, settings: dict[str, Any],
 
     step_start("metrics", "در حال محاسبه شاخص‌ها…")
     metrics = compute_channel_metrics(channel, videos)
-    titles = aggregate_title_patterns([v.get("title") for v in videos])
-    metrics["_titles"] = titles
-    step_done("metrics")
+    step_done("metrics", f"{len([k for k in metrics if not k.startswith('_')])} شاخص محاسبه شد")
+
+    step_start("report", "ساخت گزارش رقابتی…")
+    metrics["_titles"] = aggregate_title_patterns([v.get("title") for v in videos])
+    metrics["_highlights"] = build_highlights(videos)
+    step_done("report")
 
     step_start("save", "ذخیره در پایگاه داده محلی…")
     competitor_id = repo.upsert_competitor(channel, url)
@@ -217,13 +268,16 @@ def analyze_video_sync(url: str, settings: dict[str, Any],
     }
 
 
-def _run_job(job: Job, settings: dict[str, Any]) -> None:
+def _run_job(job: Job, settings: dict[str, Any],
+             forced_kind: Optional[str] = None) -> None:
     parsed = parse_youtube_url(job.url)
-    job.kind = parsed.kind.value
-    steps = CHANNEL_STEPS if parsed.kind in {URLKind.CHANNEL, URLKind.PLAYLIST} else VIDEO_STEPS
+    as_channel = _wants_channel(parsed.kind, forced_kind)
+    job.kind = ("channel" if as_channel else "video") if forced_kind else parsed.kind.value
+    steps = CHANNEL_STEPS if as_channel else VIDEO_STEPS
     tracker = _JobTracker(job, steps)
     job.status = "running"
-    tracker.start("parse", f"Detected: {parsed.kind.value}")
+    label = KIND_LABELS.get(job.kind, job.kind)
+    tracker.start("parse", f"شناسایی‌شده: {label}")
 
     try:
         if parsed.kind == URLKind.UNKNOWN:
@@ -233,12 +287,17 @@ def _run_job(job: Job, settings: dict[str, Any]) -> None:
                 hint="نمونه‌ها: https://www.youtube.com/@channelname  یا  "
                      "https://www.youtube.com/watch?v=VIDEOID",
                 technical=f"ورودی: {job.url!r}")
-        tracker.done("parse", f"Detected: {parsed.kind.value}")
+        # کاربر روی «تحلیل کانال» زده اما نشانی یک ویدیو است: به کانال همان ویدیو می‌رویم.
+        target = parsed.normalized
+        if forced_kind == "channel" and parsed.kind == URLKind.VIDEO:
+            tracker.detail("parse", "یافتن کانالِ این ویدیو…")
+            target = _channel_url_from_video(parsed.normalized, settings)
+        tracker.done("parse", f"شناسایی‌شده: {label}")
 
-        if parsed.kind == URLKind.VIDEO:
-            job.result = analyze_video_sync(parsed.normalized, settings, tracker)
+        if as_channel:
+            job.result = analyze_channel_sync(target, settings, tracker)
         else:
-            job.result = analyze_channel_sync(parsed.normalized, settings, tracker)
+            job.result = analyze_video_sync(parsed.normalized, settings, tracker)
         job.status = "done"
         job.progress = 1.0
     except ExtractionError as exc:
@@ -266,17 +325,22 @@ def _run_job(job: Job, settings: dict[str, Any]) -> None:
         job.finished_at = _now()
 
 
-def start_analysis(url: str) -> Job:
-    """ساخت یک کار و اجرای آن روی نخ پس‌زمینه."""
+def start_analysis(url: str, kind: Optional[str] = None) -> Job:
+    """ساخت یک کار و اجرای آن روی نخ پس‌زمینه.
+
+    ``kind`` انتخاب صریح کاربر است (``"channel"`` یا ``"video"``). اگر داده نشود،
+    نوع از روی خود نشانی تشخیص داده می‌شود. کار روی نخ جداگانه اجرا می‌شود تا
+    سرور و مرورگر در طول تحلیل‌های طولانی قفل نشوند.
+    """
     settings = repo.get_settings()
     job = Job(id=uuid.uuid4().hex[:12], url=(url or "").strip(), created_at=_now())
     parsed = parse_youtube_url(job.url)
-    job.kind = parsed.kind.value
+    as_channel = _wants_channel(parsed.kind, kind)
+    job.kind = ("channel" if as_channel else "video") if kind else parsed.kind.value
     job.steps = [JobStep(key=k, label=lbl) for k, lbl in
-                 (CHANNEL_STEPS if parsed.kind in {URLKind.CHANNEL, URLKind.PLAYLIST}
-                  else VIDEO_STEPS)]
+                 (CHANNEL_STEPS if as_channel else VIDEO_STEPS)]
     _register(job)
-    thread = threading.Thread(target=_run_job, args=(job, settings),
+    thread = threading.Thread(target=_run_job, args=(job, settings, kind),
                               daemon=True, name=f"analyze-{job.id}")
     thread.start()
     return job
@@ -285,6 +349,63 @@ def start_analysis(url: str) -> Job:
 # ---------------------------------------------------------------------------
 # مدل‌های خواندنی که API از آن‌ها استفاده می‌کند
 # ---------------------------------------------------------------------------
+
+def build_highlights(videos: list[dict[str, Any]]) -> dict[str, Any]:
+    """بهترین/بدترین ویدیوها و مقایسه شورتز با ویدیوی بلند.
+
+    این تابع فقط از داده‌ای که واقعاً دریافت شده استفاده می‌کند. اگر ویدیویی
+    تعداد بازدید نداشته باشد از رتبه‌بندی کنار گذاشته می‌شود، نه اینکه صفر
+    فرض شود. اگر هیچ داده‌ای نباشد ``None`` برمی‌گردد تا رابط کاربری
+    «نامشخص» نشان دهد.
+    """
+    def slim(video: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "video_id": video.get("video_id"),
+            "title": video.get("title"),
+            "url": video.get("url"),
+            "thumbnail_url": video.get("thumbnail_url"),
+            "view_count": video.get("view_count"),
+            "like_count": video.get("like_count"),
+            "comment_count": video.get("comment_count"),
+            "views_per_day": video.get("views_per_day"),
+            "upload_date": video.get("upload_date"),
+            "duration": video.get("duration"),
+            "is_short": bool(video.get("is_short")),
+        }
+
+    scored = [v for v in videos if isinstance(v.get("view_count"), int)]
+    by_views = sorted(scored, key=lambda v: v["view_count"], reverse=True)
+
+    def avg_views(rows: list[dict[str, Any]]) -> Optional[float]:
+        vals = [r["view_count"] for r in rows if isinstance(r.get("view_count"), int)]
+        return round(sum(vals) / len(vals), 1) if vals else None
+
+    shorts = [v for v in videos if v.get("is_short")]
+    longform = [v for v in videos if not v.get("is_short")]
+
+    # تعداد انتشار در هر ماه، برای نمودار تناوب انتشار.
+    cadence: dict[str, int] = {}
+    for video in videos:
+        iso = video.get("upload_date")
+        if isinstance(iso, str) and len(iso) >= 7:
+            cadence[iso[:7]] = cadence.get(iso[:7], 0) + 1
+
+    # «کم‌بازده‌ترین‌ها» فقط وقتی نشان داده می‌شود که با «برترین‌ها» هم‌پوشانی نداشته
+    # باشد؛ در کانالی با ۵ ویدیو، هر دو فهرست یکی می‌شوند و ارزشی ندارند.
+    worst_n = max(0, min(5, len(by_views) - 5))
+    return {
+        "best": [slim(v) for v in by_views[:5]],
+        "worst": [slim(v) for v in reversed(by_views[-worst_n:])] if worst_n else [],
+        "shorts_vs_long": {
+            "shorts_count": len(shorts),
+            "longform_count": len(longform),
+            "shorts_avg_views": avg_views(shorts),
+            "longform_avg_views": avg_views(longform),
+        },
+        "cadence": [{"month": m, "count": c} for m, c in sorted(cadence.items())],
+        "ranked_videos": len(scored),
+    }
+
 
 def build_competitor_view(competitor_id: int) -> Optional[dict[str, Any]]:
     """گردآوری همه چیزی که صفحه جزئیات رقیب لازم دارد."""
@@ -296,6 +417,13 @@ def build_competitor_view(competitor_id: int) -> Optional[dict[str, Any]]:
     if not metrics and videos:
         metrics = compute_channel_metrics(competitor.get("raw", {}) or competitor, videos)
         repo.save_metrics(competitor_id, metrics)
+
+    # رقبایی که پیش از افزوده‌شدن بخش «برترین/ضعیف‌ترین» تحلیل شده‌اند این بخش را
+    # ندارند؛ بدون نیاز به تحلیل دوباره، همین‌جا از روی ویدیوهای ذخیره‌شده ساخته می‌شود.
+    if metrics is not None and videos and not metrics.get("_highlights"):
+        metrics["_highlights"] = build_highlights(videos)
+    if metrics is not None and videos and not metrics.get("_titles"):
+        metrics["_titles"] = aggregate_title_patterns([v.get("title") for v in videos])
 
     settings = repo.get_settings()
     from app.services.revenue import compute_revenue  # ایمپورت محلی برای جلوگیری از وابستگی حلقوی

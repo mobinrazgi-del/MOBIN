@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -23,8 +24,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.database import repository as repo          # noqa: E402
 from app.database.db import init_db                  # noqa: E402
 from app.models.schemas import ExtractionError, URLKind  # noqa: E402
-from app.services import extractor, exporter          # noqa: E402
+from app.services import analyzer as analyzer_module  # noqa: E402
+from app.services import extractor, exporter, jsruntime  # noqa: E402
 from app.services.analyzer import (analyze_channel_sync, analyze_video_sync,  # noqa: E402
+                                   build_highlights,
                                    build_competitor_view, build_video_view)
 from app.services.comparison import build_comparison, build_leaderboard  # noqa: E402
 from app.services.metrics import compute_channel_metrics, compute_video_metrics  # noqa: E402
@@ -100,6 +103,94 @@ class ErrorTranslationTests(unittest.TestCase):
         err = extractor.translate_error(RuntimeError("something bizarre happened"))
         self.assertEqual(err.code, "extraction_failed")
         self.assertIn("bizarre", err.technical)
+
+
+class JsRuntimeTests(unittest.TestCase):
+    """پیکربندی مفسر جاوااسکریپت که yt-dlp برای یوتیوب لازم دارد."""
+
+    def test_python_opts_use_ytdlp_dict_format(self):
+        """قالب باید دقیقاً {نام: {'path': ...}} باشد وگرنه yt-dlp خطا می‌دهد."""
+        opts = jsruntime.ytdlp_python_opts()
+        if not opts:
+            self.skipTest("هیچ مفسر جاوااسکریپتی روی این ماشین نصب نیست")
+        self.assertIn("js_runtimes", opts)
+        for name, config in opts["js_runtimes"].items():
+            self.assertIn(name, {"deno", "node", "bun", "quickjs"})
+            self.assertIsInstance(config, dict)
+
+    def test_opts_are_accepted_by_ytdlp(self):
+        """yt-dlp باید همان مفسری را فعال کند که ما تعیین کرده‌ایم."""
+        try:
+            import yt_dlp
+        except ImportError:
+            self.skipTest("yt-dlp نصب نیست")
+        opts = jsruntime.ytdlp_python_opts()
+        if not opts:
+            self.skipTest("هیچ مفسر جاوااسکریپتی روی این ماشین نصب نیست")
+        with yt_dlp.YoutubeDL({"quiet": True, "skip_download": True, **opts}) as ydl:
+            self.assertEqual(set(ydl.params["js_runtimes"]), set(opts["js_runtimes"]))
+
+    def test_cli_args_shape(self):
+        args = jsruntime.ytdlp_cli_args()
+        if not args:
+            self.skipTest("هیچ مفسر جاوااسکریپتی روی این ماشین نصب نیست")
+        self.assertEqual(args[0], "--js-runtimes")
+        self.assertRegex(args[1], r"^(deno|node|bun|quickjs)(:.+)?$")
+
+    def test_cli_never_passes_ignore_config(self):
+        """--ignore-config جلوی استفاده از مفسر پیکربندی‌شده کاربر را می‌گیرد.
+
+        فرمان ساخته‌شده بررسی می‌شود، نه متن فایل، تا توضیحات کد باعث خطای
+        کاذب نشوند.
+        """
+        captured = {}
+
+        def fake_run(cmd, **kwargs):
+            captured["cmd"] = cmd
+            return mock.Mock(returncode=0, stdout='{"id":"x"}', stderr="")
+
+        with mock.patch.object(extractor, "_find_ytdlp_binary", return_value="yt-dlp"), \
+             mock.patch.object(extractor.subprocess, "run", fake_run):
+            extractor._run_cli("https://www.youtube.com/watch?v=abc", [], 30)
+
+        cmd = captured["cmd"]
+        self.assertNotIn("--ignore-config", cmd)
+        if jsruntime.ytdlp_cli_args():
+            self.assertIn("--js-runtimes", cmd)
+
+    def test_extract_passes_runtime_to_ytdlp(self):
+        """گزینه مفسر باید واقعاً به هر فراخوانی دریافت داده برسد."""
+        captured = {}
+
+        class FakeYDL:
+            def __init__(self, params):
+                captured.update(params)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def extract_info(self, url, download=False):
+                return {"id": "x", "title": "t"}
+
+            def sanitize_info(self, info):
+                return info
+
+        with mock.patch.object(extractor, "HAS_YTDLP_MODULE", True), \
+             mock.patch.object(extractor, "yt_dlp", mock.Mock(YoutubeDL=FakeYDL)):
+            extractor._extract("https://www.youtube.com/watch?v=abc", {})
+        expected = jsruntime.ytdlp_python_opts()
+        if expected:
+            self.assertEqual(captured.get("js_runtimes"), expected["js_runtimes"])
+
+    def test_missing_runtime_error_is_humanised(self):
+        err = extractor.translate_error(
+            RuntimeError("ERROR: No supported JavaScript runtime could be found"))
+        self.assertEqual(err.code, "js_runtime_missing")
+        self.assertIn("جاوااسکریپت", err.message)
+        self.assertIn("Node.js", err.hint)
 
 
 class TitleAnalysisTests(unittest.TestCase):
@@ -261,6 +352,82 @@ class PipelineTests(unittest.TestCase):
         self.assertIsNone(by_id["vidAAAAAAA3"]["comment_count"])
         # بازدید روزانه برای ویدیوهای دارای تاریخ محاسبه می‌شود.
         self.assertIsNotNone(by_id["vidAAAAAAA1"]["views_per_day"])
+
+    def test_pipeline_builds_report_highlights(self):
+        """گزارش رقابتی باید بهترین/بدترین ویدیوها و مقایسه شورتز را بسازد."""
+        with mock.patch.object(extractor, "_extract", side_effect=fx.fake_extract):
+            result = analyze_channel_sync("https://www.youtube.com/@testcreator",
+                                          self.settings)
+        view = build_competitor_view(result["competitor_id"])
+        highlights = view["metrics"]["_highlights"]
+
+        # بهترین‌ها باید نزولی و بر پایه بازدید مرتب باشند.
+        best_views = [v["view_count"] for v in highlights["best"]]
+        self.assertEqual(best_views, sorted(best_views, reverse=True))
+        self.assertEqual(best_views[0], 3_100_000)
+
+        svl = highlights["shorts_vs_long"]
+        self.assertEqual(svl["shorts_count"], 1)
+        self.assertEqual(svl["longform_count"], 4)
+        self.assertIsNotNone(svl["shorts_avg_views"])
+        self.assertIsNotNone(svl["longform_avg_views"])
+
+        # تناوب انتشار باید ماه‌به‌ماه و مرتب‌شده باشد.
+        months = [c["month"] for c in highlights["cadence"]]
+        self.assertEqual(months, sorted(months))
+
+    def test_highlights_never_invent_missing_views(self):
+        """ویدیوی بدون بازدید نباید صفر فرض شود؛ باید کنار گذاشته شود."""
+        highlights = build_highlights([
+            {"video_id": "a", "title": "دارای بازدید", "view_count": 100, "is_short": False},
+            {"video_id": "b", "title": "بدون بازدید", "view_count": None, "is_short": False},
+        ])
+        self.assertEqual(highlights["ranked_videos"], 1)
+        self.assertEqual([v["video_id"] for v in highlights["best"]], ["a"])
+        self.assertEqual(highlights["shorts_vs_long"]["shorts_avg_views"], None)
+        self.assertEqual(highlights["shorts_vs_long"]["longform_avg_views"], 100)
+
+    def test_best_and_worst_never_overlap(self):
+        """در کانال کوچک نباید یک ویدیو هم «برترین» باشد هم «کم‌بازده‌ترین»."""
+        for count in (3, 5, 6, 8, 12):
+            videos = [{"video_id": f"v{i}", "title": f"ویدیو {i}",
+                       "view_count": (i + 1) * 100, "is_short": False}
+                      for i in range(count)]
+            h = build_highlights(videos)
+            best = {v["video_id"] for v in h["best"]}
+            worst = {v["video_id"] for v in h["worst"]}
+            with self.subTest(count=count):
+                self.assertFalse(best & worst)
+                if count <= 5:
+                    self.assertEqual(h["worst"], [])
+                # کم‌بازده‌ترین باید صعودی باشد (کمترین بازدید اول).
+                wv = [v["view_count"] for v in h["worst"]]
+                self.assertEqual(wv, sorted(wv))
+
+    def test_channel_with_no_videos_raises_clear_error(self):
+        """کانال بدون ویدیو باید خطای قابل فهم بدهد، نه فروپاشی."""
+        empty = {"_type": "playlist", "id": "UCempty", "channel": "کانال خالی",
+                 "channel_id": "UCempty", "entries": []}
+        with mock.patch.object(extractor, "_extract", return_value=empty):
+            with self.assertRaises(ExtractionError) as ctx:
+                extractor.fetch_channel_listing("https://www.youtube.com/@empty",
+                                                self.settings)
+        self.assertEqual(ctx.exception.code, "channel_empty")
+        self.assertTrue(ctx.exception.hint)
+
+    def test_shorts_only_channel_falls_back_to_shorts_tab(self):
+        """کانالی که فقط شورتز دارد باید از بخش شورتز تحلیل شود."""
+        def fake(url, opts, timeout=120):
+            if "/shorts" in url:
+                return fx.SHORTS_LISTING
+            return {"_type": "playlist", "id": "UCs", "channel": "فقط شورتز",
+                    "channel_id": "UCs", "entries": []}
+
+        with mock.patch.object(extractor, "_extract", side_effect=fake):
+            _, videos = extractor.fetch_channel_listing(
+                "https://www.youtube.com/@shortsonly", self.settings)
+        self.assertTrue(videos)
+        self.assertTrue(all(v["is_short"] for v in videos))
 
     def test_reanalysis_is_idempotent(self):
         with mock.patch.object(extractor, "_extract", side_effect=fx.fake_extract):
@@ -454,7 +621,43 @@ class APITests(unittest.TestCase):
         data = self.client.get("/api/status").json()
         self.assertIn("checks", data)
         names = {c["name"] for c in data["checks"]}
-        self.assertEqual(names, {"Python", "yt-dlp", "Node.js", "FFmpeg"})
+        self.assertEqual(names,
+                         {"Python", "yt-dlp", "مفسر جاوااسکریپت", "Node.js", "FFmpeg"})
+
+    def test_status_reports_js_runtime_and_environment(self):
+        """وضعیت باید مفسر جاوااسکریپت و ابزارهای محیطی را جدا گزارش کند."""
+        data = self.client.get("/api/status").json()
+        self.assertIn("js_runtime", data)
+        self.assertIn("all", data["js_runtime"])
+        env_names = {c["name"] for c in data["environment"]}
+        self.assertEqual(env_names, {"Agent Reach", "mcporter"})
+        # ابزارهای محیطی نباید تحلیل یوتیوب را مسدود کنند.
+        self.assertTrue(all(c["required"] is False for c in data["environment"]))
+        # هیچ شبکه اجتماعی دیگری نباید در وضعیت باشد.
+        blob = json.dumps(data, ensure_ascii=False).lower()
+        for platform in ("instagram", "tiktok", "reddit", "bilibili", "facebook"):
+            self.assertNotIn(platform, blob)
+
+    def test_analyze_rejects_bad_kind(self):
+        r = self.client.post("/api/analyze",
+                             json={"url": "https://youtu.be/dQw4w9WgXcQ", "kind": "tiktok"})
+        self.assertEqual(r.status_code, 400)
+
+    def test_analyze_accepts_explicit_kind(self):
+        """دکمه‌های «تحلیل کانال» و «تحلیل ویدیو» نوع را صریح می‌فرستند."""
+        captured = {}
+
+        def fake_start(url, kind=None):
+            captured["url"], captured["kind"] = url, kind
+            from app.models.schemas import Job
+            return Job(id="test0000", url=url, kind=kind or "video")
+
+        with mock.patch.object(analyzer_module, "start_analysis", fake_start):
+            r = self.client.post("/api/analyze",
+                                 json={"url": "https://youtu.be/dQw4w9WgXcQ",
+                                       "kind": "channel"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(captured["kind"], "channel")
 
     def test_detect_endpoint(self):
         r = self.client.post("/api/detect",

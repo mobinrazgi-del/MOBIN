@@ -44,7 +44,9 @@
     saveSettings: (payload) => request('/api/settings', { method: 'POST', body: payload }),
 
     detect: (url) => request('/api/detect', { method: 'POST', body: { url } }),
-    analyze: (url) => request('/api/analyze', { method: 'POST', body: { url } }),
+    /** kind اختیاری است: 'channel' یا 'video'. اگر ندهید، نوع نشانی خودکار تشخیص داده می‌شود. */
+    analyze: (url, kind) =>
+      request('/api/analyze', { method: 'POST', body: kind ? { url, kind } : { url } }),
     job: (id) => request(`/api/analyze/${id}`),
     jobs: () => request('/api/jobs'),
 
